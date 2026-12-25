@@ -42,6 +42,8 @@ h1{font-family:Georgia,serif;color:#ffd86b;text-align:center}
 .tarjeta b{font-size:2.8vh}
 .tarjeta.rep{border-color:#e0234e;background:#ffdbe3}
 .foto{flex:1;min-height:0;width:100%;object-fit:contain}
+.fallo{font-size:min(7vh,4.4vw);font-weight:900;background:#c02a4c;border-radius:99px;padding:1vh 3vw}
+.fallo.bien{background:#1d8a55}
 .castigo{font-size:4.4vh;font-weight:900;background:#c02a4c;border-radius:99px;padding:.8vh 3vw}
 #barra{background:#00000055;border-radius:12px;padding:8px;font-size:14px}
 body.sin-mando #barra{display:none}
@@ -182,7 +184,8 @@ function htmlMando(s){
     if(s.juego==='peli') h+=b('mas','',`🖼 Otra imagen (${s.img+1} de ${s.nimg})`,'oro');
     else h+=[5,10,15].map(n=>b('tocar',n,`▶ ${n} segundos`,'oro')).join('')+b('parar','','⏹ Parar');
     h+=b('resp','','👀 Mostrar respuesta')+b('sig','','⏭ Siguiente')+'</div>';
-    h+=`<h3>¿Quién adivinó? (+${valor(s)})</h3><div class="fila">`+(listaJ().map(j=>b('gana',j.id,esc(j.nombre),s.ganador===j.id?'activo':'')).join('')||'<span class="nota">Aún no hay participantes</span>')+'</div>';
+    h+='<h3>¿Quién responde?</h3><div class="fila">'+(listaJ().map(j=>b('quien',j.id,esc(j.nombre),s.quien===j.id?'activo':'')).join('')||'<span class="nota">Aún no hay participantes</span>')+'</div>';
+    h+='<div class="fila">'+b('si','',`✅ Acertó (+${valor(s)})`,'verde')+b('no','','❌ Se equivocó','rojo')+'</div>';
   }else if(s.juego==='cinco'){
     h+='<h3>Turno de</h3><div class="fila">'+(listaJ().map(j=>b('turno',j.id,esc(j.nombre),j.id===s.turno?'activo':'')).join('')||'<span class="nota">Aún no hay participantes</span>')+'</div><div class="fila">';
     if(s.fase==='listo') h+=b('empezar','','▶ Empezar los 5 segundos','oro');
@@ -200,7 +203,7 @@ function htmlMando(s){
 
 /* ================= TELE: aquí vive el juego ================= */
 const S=Object.assign({juego:'menu',cat:0,preg:'',turno:'',en:[],usadas:{}},leer('gm-fiesta-'+sala)||{});
-Object.assign(S,{fase:'listo',enviaron:[],rep:[],sumado:false,castigo:false,ronda:Date.now(),fin:0,item:'',img:0,nimg:0,dur:0,ganador:''});
+Object.assign(S,{fase:'listo',enviaron:[],rep:[],sumado:false,castigo:false,ronda:Date.now(),fin:0,item:'',img:0,nimg:0,dur:0,ganador:'',quien:'',veredicto:''});
 let dibujos={}, audio=null, ultimoSeg=0;
 
 function pitar(f,d){
@@ -237,7 +240,15 @@ function indexar(tipo,archivos){
   for(const a of [...archivos].filter(a=>sirve.test(a.name)).sort((x,y)=>orden(x.webkitRelativePath,y.webkitRelativePath))){
     const ruta=a.webkitRelativePath.split('/');
     let cat,titulo,id;
-    if(tipo==='peli'){ if(ruta.length<3) continue; titulo=ruta.at(-2); cat=ruta.length>3?ruta.at(-3):'Películas'; id=ruta.slice(0,-1).join('/'); }
+    if(tipo==='peli'){
+      const base=a.name.replace(/\.[^.]+$/,'').replace(/(?:[\s_-]+\(?\d{1,2}\)?|\s*\(\d{1,2}\))$/,'').trim();
+      const carpeta=ruta.length>2?ruta.at(-2):'';
+      const porCarpeta=carpeta&&(/^\d{0,2}$/.test(base)||base.toLowerCase()===carpeta.toLowerCase());   // una carpeta por película
+      titulo=porCarpeta?carpeta:base;
+      cat=porCarpeta?(ruta.length>3?ruta.at(-3):'Películas'):(carpeta||'Películas');
+      if(!titulo) continue;
+      id=cat+'/'+titulo.toLowerCase();
+    }
     else{ titulo=a.name.replace(/\.[^.]+$/,'').replace(/^\d+\s*[.\-_)]\s*/,''); cat=ruta.length>2?ruta.at(-2):'Canciones'; id=a.webkitRelativePath; }
     if(!mapa.has(id)) mapa.set(id,{id,cat,titulo,archivos:[]});
     mapa.get(id).archivos.push(a);
@@ -254,7 +265,7 @@ function almacen(modo,fn){
 }
 async function cargar(tipo,archivos){
   const l=indexar(tipo,archivos);
-  if(!l.length) return avisoTele(tipo==='peli'?'No encontré imágenes. Cada película va en su propia carpeta, dentro de la carpeta que elijas.':'No encontré canciones en esa carpeta.');
+  if(!l.length) return avisoTele(tipo==='peli'?'No encontré imágenes. Nómbralas con la película y un número, por ejemplo: Titanic 1.jpg':'No encontré canciones en esa carpeta.');
   parar(); musica.dataset.id=''; urlDe='';
   biblio[tipo]=l;
   let guardado=true;
@@ -272,7 +283,7 @@ function nuevaPregunta(){
     if(!libres.length){ usadas=[]; libres=todas.filter(f=>f.id!==S.item); if(!libres.length) libres=todas; }
     const f=libres[Math.floor(Math.random()*libres.length)];
     if(f) S.usadas[clave]=[...usadas,f.id];
-    Object.assign(S,{item:f?f.id:'',img:0,nimg:f?f.archivos.length:0,dur:0,ganador:'',fase:'ver',castigo:false,ronda:Date.now(),fin:0});
+    Object.assign(S,{item:f?f.id:'',img:0,nimg:f?f.archivos.length:0,dur:0,ganador:'',quien:'',veredicto:'',fase:'ver',castigo:false,ronda:Date.now(),fin:0});
     return;
   }
   const c=cats(), cat=c[S.cat]||c[S.cat=0], clave=S.juego+cat;
@@ -296,11 +307,13 @@ function accion(a,v){
   if(a==='nuevo') agregar(v);
   else if(a==='juego'&&JUEGOS[v]){ S.juego=v; S.cat=0; nuevaPregunta(); if(v==='cinco'&&!jugadores[S.turno]) siguienteTurno(); }
   else if(S.juego==='menu') return;
-  else if(a==='mas'&&S.juego==='peli'&&S.fase==='ver'&&S.img<S.nimg-1) S.img++;
-  else if(a==='tocar'&&S.juego==='cancion'&&[5,10,15].includes(Number(v))) tocar(Number(v));
+  else if(a==='mas'&&S.juego==='peli'&&S.fase==='ver'&&S.img<S.nimg-1){ S.img++; S.veredicto=''; }
+  else if(a==='tocar'&&S.juego==='cancion'&&[5,10,15].includes(Number(v))){ S.veredicto=''; tocar(Number(v)); }
   else if(a==='parar') parar();
   else if(a==='resp'&&esMedia(S.juego)&&S.item) S.fase='resp';
-  else if(a==='gana'&&esMedia(S.juego)&&S.item&&!S.ganador&&jugadores[v]){ parar(); punto(v,S.juego==='peli'?'Película':'Canción',valor(S)); S.ganador=v; S.fase='resp'; }
+  else if(a==='quien'&&esMedia(S.juego)&&jugadores[v]){ S.quien=v; if(!S.ganador) S.veredicto=''; }
+  else if(a==='si'&&esMedia(S.juego)&&S.item&&!S.ganador){ parar(); if(jugadores[S.quien]){ punto(S.quien,S.juego==='peli'?'Película':'Canción',valor(S)); S.ganador=S.quien; } S.veredicto='si'; S.fase='resp'; pitar(880,.15); setTimeout(()=>pitar(1320,.35),160); }
+  else if(a==='no'&&esMedia(S.juego)&&S.item&&!S.ganador){ parar(); S.veredicto='no'; pitar(180,.6); }
   else if(a==='cat'){ S.cat=Math.max(0,Number(v)||0); nuevaPregunta(); }
   else if(a==='sig'){ if(S.juego==='cinco') siguienteTurno(); nuevaPregunta(); }
   else if(a==='turno'&&jugadores[v]){ S.turno=v; if(S.fase!=='listo') nuevaPregunta(); }
@@ -353,7 +366,10 @@ function pintarTele(){
       }else h+=`<div class="reloj" style="font-size:22vh">🎵</div><div class="turno">${S.dur?'¿Cuál es?':'¿Listos para escuchar?'}</div>`;
       if(S.fase==='resp') h+=`<div class="preg" style="font-size:min(7vh,4.4vw)">${esc(f.titulo)}</div>`;
       else h+=`<div class="chapa">Vale ${valor(S)} punto${valor(S)>1?'s':''}${peli?` · imagen ${S.img+1} de ${S.nimg}`:''}</div>`;
-      if(S.ganador) h+=`<div class="turno">🎉 ${esc(nombre(S.ganador))} +${valor(S)}</div>`;
+      const q=jugadores[S.quien]?esc(nombre(S.quien)):'';
+      if(S.veredicto==='si') h+=`<div class="fallo bien">✅ ¡Acertaste${q?', '+q:''}!${q?' +'+valor(S):''}</div>`;
+      else if(S.veredicto==='no') h+=`<div class="fallo">❌ Te equivocaste${q?', '+q:''}</div>`;
+      else if(q&&S.fase!=='resp') h+=`<div class="turno">🎤 Responde ${q}</div>`;
     }
   }else{
     const cat=cats()[S.cat];
@@ -409,7 +425,7 @@ function pintarMando(){
     const cat=(est.cats||[])[est.cat]||'';
     r=est.juego==='menu'?'<div class="caja">🎉 Elige un juego</div>':
       `<div class="caja"><div class="cat">${JUEGOS[est.juego]} · ${esc(cat)}</div>`+
-      (esMedia(est.juego)?`<div class="preg">${est.ganador?'🎉 Adivinó '+esc(nombre(est.ganador)):est.fase==='resp'?'Respuesta en la tele':'Vale '+valor(est)}</div>`:
+      (esMedia(est.juego)?`<div class="preg">${est.veredicto==='si'?'✅ Acertó':est.veredicto==='no'?'❌ Se equivocó':est.fase==='resp'?'Respuesta en la tele':'Vale '+valor(est)}</div>`:
        `<div class="preg">${esc(est.preg)}</div>`+(est.juego==='cinco'?`<div class="nota">${est.turno?'Turno de '+esc(nombre(est.turno)):''}${est.fase==='corre'?' · ⏱ '+est.seg:''}</div>`:
        `<div class="nota">${est.enviaron.length} de ${est.en.length} enviaron</div>`))+'</div>';
     h=htmlMando(est);
