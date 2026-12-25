@@ -232,7 +232,7 @@ J.bomba={t:'💣 La bomba',
     const falta=S.fin-Date.now();
     if(Date.now()>=proximoTic){ pitar(1500,.04); proximoTic=Date.now()+Math.max(140,Math.min(800,falta/15)); }
   },
-  fin(){ S.fase='fin'; S.castigado=false; sonar('boom'); },
+  fin(){ S.fase='fin'; S.castigado=!!jugadores[S.turno]; if(S.castigado) punto(S.turno,'La bomba',-1); sonar('boom'); },
   sig(){},
   tele(){
     let h=titulo(this.t);
@@ -243,7 +243,7 @@ J.bomba={t:'💣 La bomba',
   mando(s,b){
     let h=botonesTurno(s,b)+(s.fase==='corre'?'':'<div class="fila">'+REGLAS.map((t,i)=>b('regla',i,t,(s.regla||0)===i?'activo':'')).join('')+'</div>')+'<div class="fila">';
     if(s.fase==='corre') h+=b('pasa','','✅ Dijo palabra → pasa','verde grande');
-    else h+=b('empezar','',s.fase==='fin'?'💣 Otra bomba':'💣 Encender la bomba','oro')+(s.fase==='fin'?b('castigo','','−1 a quien explotó','rojo'):'')+b('sig','','🔤 Cambiar sílaba');
+    else h+=b('empezar','',s.fase==='fin'?'💣 Otra bomba':'💣 Encender la bomba','oro')+b('sig','','🔤 Cambiar sílaba');
     return h+'</div>';
   },
   cel(){ return mirar; }

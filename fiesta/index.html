@@ -63,6 +63,8 @@ h1{font-family:Georgia,serif;color:#ffd86b;text-align:center}
 .muchos .fila{gap:5px}
 .muchos .tabla{font-size:min(2.4vh,1.7vw);gap:.5vh .8vw;grid-template-columns:repeat(auto-fit,minmax(12em,1fr))}
 .muchos .tabla div{padding:.4vh .8vw}
+.reglas{max-width:min(1000px,100%);font-size:min(4vh,2.6vw);line-height:1.5;background:#ffffff14;border-radius:20px;padding:2.5vh 2.5vw}
+.empezar{font-size:3.6vh;padding:1.6vh 3vw}
 .castigo{font-size:4.4vh;font-weight:900;background:#c02a4c;border-radius:99px;padding:.8vh 3vw}
 #barra{background:#00000055;border-radius:12px;padding:8px;font-size:14px}
 body.sin-mando #barra{display:none}
@@ -152,9 +154,10 @@ body.sin-mando #barra{display:none}
 
 <script src="https://cdn.jsdelivr.net/npm/mqtt@5.10.1/dist/mqtt.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
-<script src="preguntas.js?v=3"></script>
-<script src="banco2.js?v=3"></script>
-<script src="juegos.js?v=3"></script>
+<script src="preguntas.js?v=5"></script>
+<script src="banco2.js?v=5"></script>
+<script src="juegos.js?v=5"></script>
+<script src="reglas.js?v=5"></script>
 <script>
 const $=id=>document.getElementById(id);
 const esc=t=>String(t).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
@@ -221,6 +224,10 @@ function htmlMando(s){
   const pts=`<div class="fila"><button data-ui="pts" class="${verPts?'activo':''}">➕➖ Puntos</button>${b('tabla','',s.tabla?'🎮 Volver al juego':'🏆 Ver tabla',s.tabla?'activo':'')}</div>`+
     (verPts?'<div class="fila">'+ranking().map(j=>`<span class="marca">${esc(j.nombre)} <b>${j.total}</b>${b('pto',j.id+'|-1','−1','rojo')}${b('pto',j.id+'|1','+1','verde')}</span>`).join('')+'</div>':'');
   h+=pts;
+  if(s.juego!=='menu'){
+    if(s.intro) return h+'<div class="fila">'+b('jugar','','▶ Empezar a jugar','oro')+b('reglas','','🔊 Repetir reglas')+'</div></div>';
+    h+='<div class="fila">'+b('reglas','','📖 Reglas')+'</div>';
+  }
   if(s.juego==='menu') return h+'<p class="nota">Elige un juego.</p></div>';
   if((s.cats||[]).length>1||!X[s.juego]) h+='<div class="fila"><label>Categoría: <select data-cat>'+(s.cats||[]).map((c,i)=>`<option value="${i}" ${i===s.cat?'selected':''}>${esc(c)}</option>`).join('')+'</select></label></div>';
   if(X[s.juego]) h+=X[s.juego].mando(s,b);
@@ -235,13 +242,13 @@ function htmlMando(s){
   }else if(s.juego==='cinco'){
     h+='<h3>Turno de</h3><div class="fila">'+(listaJ().map(j=>b('turno',j.id,esc(j.nombre),j.id===s.turno?'activo':'')).join('')||'<span class="nota">Aún no hay participantes</span>')+'</div><div class="fila">';
     if(s.fase==='listo') h+=b('empezar','','▶ Empezar los 5 segundos','oro');
-    if(s.fase==='juzga') h+=b('logro','','✅ Lo logró (+1)','verde')+b('fallo','','❌ Penitencia','rojo');
+    if(s.fase==='juzga') h+=b('logro','','✅ Lo logró (+1)','verde')+b('fallo','','❌ No lo logró (−1)','rojo');
     h+=b('sig','','⏭ Siguiente')+'</div>';
   }else{
     if(s.fase==='escribe') h+='<div class="fila">'+b('mostrar','','👀 Mostrar ya','oro')+b('sig','','⏭ Cambiar pregunta')+'</div><h3>Jugando (toca ✕ si alguien no va a jugar)</h3><div class="fila">'+s.en.map(id=>b('quitar',id,esc(nombre(id))+' ✕')).join('')+'</div>';
     if(s.fase==='muestra'){
       h+='<h3>Toca a quienes repitieron</h3><div class="fila">'+s.enviaron.map(id=>b('rep',id,esc(nombre(id)),s.rep.includes(id)?'marcado':'')).join('')+'</div>';
-      h+='<div class="fila">'+`<button class="verde" data-a="sumar" ${s.sumado?'disabled':''}>+1 a los que no repitieron</button>`+b('sig','','⏭ Siguiente pregunta','oro')+'</div>';
+      h+='<div class="fila">'+`<button class="verde" data-a="sumar" ${s.sumado?'disabled':''}>+1 a los que no repitieron, −1 a los repetidos</button>`+b('sig','','⏭ Siguiente pregunta','oro')+'</div>';
     }
   }
   return h+'</div>';
@@ -249,7 +256,7 @@ function htmlMando(s){
 
 /* ================= TELE: aquí vive el juego ================= */
 const S=Object.assign({juego:'menu',cat:0,preg:'',turno:'',en:[],usadas:{}},leer('gm-fiesta-'+sala)||{});
-Object.assign(S,{timbre:[],fuera:[],tally:null,pista:'',conPista:false,regla:0,coronas:{},num:1,votos:{},votaron:[],cartas:{},resultado:null,texto:'',opciones:[],orden:[],impostores:[],secreto:'',dibujo:'',tabla:false,fase:'listo',enviaron:[],rep:[],sumado:false,castigo:false,ronda:Date.now(),fin:0,item:'',img:0,nimg:0,dur:0,ganador:'',quien:'',veredicto:''});
+Object.assign(S,{intro:false,timbre:[],fuera:[],tally:null,pista:'',conPista:false,regla:0,coronas:{},num:1,votos:{},votaron:[],cartas:{},resultado:null,texto:'',opciones:[],orden:[],impostores:[],secreto:'',dibujo:'',tabla:false,fase:'listo',enviaron:[],rep:[],sumado:false,castigo:false,ronda:Date.now(),fin:0,item:'',img:0,nimg:0,dur:0,ganador:'',quien:'',veredicto:''});
 let dibujos={}, audio=null, ultimoSeg=0;
 
 function pitar(f,d){
@@ -261,6 +268,11 @@ function pitar(f,d){
 const resta=()=>Math.max(0,Math.ceil((S.fin-Date.now())/1000));
 const SONIDOS={bien:[[660,.12,0],[880,.12,110],[1320,.3,220]],mal:[[160,.35,0],[120,.5,200]],boom:[[55,1.6,0],[90,1.2,0],[40,1.8,120]],
   redoble:[...Array(14).keys()].map(i=>[180+i*8,.05,i*55]).concat([[880,.4,800]])};
+const narrador=new Audio();
+function narrar(juego){
+  parar(); narrador.pause(); narrador.src=`audio/${juego}.mp3?v=5`;
+  narrador.play().catch(x=>{ if(x.name==='NotAllowedError') $('sonido').textContent='🔇 ¡Toca aquí para el sonido!'; });
+}
 function sonar(n){ for(const [f,d,t] of SONIDOS[n]||[]) setTimeout(()=>pitar(f,d),t); }
 /* ---------- timbre: el primero en tocar responde ---------- */
 const conTimbre=j=>esMedia(j)||j==='emojis'||j==='canta';
@@ -387,8 +399,11 @@ function accion(a,v){
     punto(id,n==='1'?'Punto extra':'Penalización',Number(n));
     return;   // la pantalla se actualiza cuando llega el punto
   }
-  else if(a==='juego'&&JUEGOS[v]){ S.juego=v; S.cat=0; nuevaPregunta(); if(v==='cinco'&&!jugadores[S.turno]) siguienteTurno(); }
+  else if(a==='juego'&&JUEGOS[v]){ S.juego=v; S.cat=0; nuevaPregunta(); if(v==='cinco'&&!jugadores[S.turno]) siguienteTurno(); S.intro=true; narrar(v); }
   else if(S.juego==='menu') return;
+  else if(a==='jugar'){ S.intro=false; narrador.pause(); }
+  else if(a==='reglas'){ S.intro=true; S.tabla=false; narrar(S.juego); }
+  else if(S.intro&&!['juego','cat'].includes(a)) return;   // primero las reglas
   else if(X[S.juego]&&a!=='cat'&&!(conTimbre(S.juego)&&['quien','si','no','resp'].includes(a))){
     const j=X[S.juego];
     if(a==='sig'){ j.sig?.(); nuevaPregunta(); } else if(j.accion(a,v)===false) return;
@@ -417,11 +432,11 @@ function accion(a,v){
   else if(a==='turno'&&jugadores[v]){ S.turno=v; if(S.fase!=='listo') nuevaPregunta(); }
   else if(a==='empezar'&&S.juego==='cinco'&&S.fase==='listo'){ cuentaAtras('corre'); pitar(880,.15); }
   else if(a==='logro'&&S.fase==='juzga'){ if(jugadores[S.turno]) punto(S.turno,'5 segundos'); siguienteTurno(); nuevaPregunta(); }
-  else if(a==='fallo'&&S.fase==='juzga'){ S.fase='fin'; S.castigo=true; }
+  else if(a==='fallo'&&S.fase==='juzga'){ if(jugadores[S.turno]) punto(S.turno,'5 segundos',-1); S.fase='fin'; S.castigo=true; sonar('mal'); }
   else if(a==='mostrar'&&S.fase==='escribe'&&S.enviaron.length) cuentaAtras('cuenta');
   else if(a==='quitar'){ S.en=S.en.filter(x=>x!==v); delete dibujos[v]; S.enviaron=S.enviaron.filter(x=>x!==v); if(S.fase==='escribe'&&todosListos()) cuentaAtras('cuenta'); }
   else if(a==='rep'&&S.fase==='muestra'&&!S.sumado){ S.rep=S.rep.includes(v)?S.rep.filter(x=>x!==v):[...S.rep,v]; S.castigo=S.rep.length>0; }
-  else if(a==='sumar'&&S.fase==='muestra'&&!S.sumado){ S.sumado=true; S.enviaron.filter(id=>!S.rep.includes(id)&&jugadores[id]).forEach(id=>punto(id,'No repetir')); }
+  else if(a==='sumar'&&S.fase==='muestra'&&!S.sumado){ S.sumado=true; S.enviaron.filter(id=>jugadores[id]).forEach(id=>punto(id,'No repetir',S.rep.includes(id)?-1:1)); }
   else return;
   if(a!=='tabla'&&a!=='nuevo') S.tabla=false;
   cambio();
@@ -436,6 +451,7 @@ function recibir(d){
     S.saludo={aparato:d.aparato,id};
     return cambio();
   }
+  if(S.intro) return;
   if(d.t==='timbre'){
     if(!conTimbre(S.juego)||d.ronda!==S.ronda||!jugadores[d.id]||S.ganador||S.fase==='resp'||S.fuera.includes(d.id)||S.timbre.includes(d.id)||d.id===(S.juego==='canta'?S.turno:'')) return;
     if(!S.en.includes(d.id)) S.en.push(d.id);
@@ -497,7 +513,7 @@ function pintarTele(){
       else h+=`<div class="preg">Nombra ${esc(S.preg)}</div>`;
       if(S.fase==='corre') h+=`<div class="reloj">${resta()}</div>`;
       if(S.fase==='juzga') h+='<div class="turno">⏰ ¡Tiempo! ¿Lo logró?</div>'+(S.tally?`<div class="chapa">Votos: 👍 ${S.tally[0]} · 👎 ${S.tally[1]}</div>`:'<div class="chapa">Voten en el celular</div>');
-      if(S.castigo) h+='<div class="castigo">🥃 ¡Penitencia o shot!</div>';
+      if(S.castigo) h+='<div class="castigo">−1 punto · 🥃 ¡Penitencia o shot!</div>';
     }else if(S.fase==='escribe'){
       h+=`<div class="preg">${esc(S.preg)}</div><div class="turno">✍️ Escriban en el celular</div><div class="fila">${S.en.map(id=>`<span class="chapa ${S.enviaron.includes(id)?'ya':''}">${S.enviaron.includes(id)?'✔ ':'… '}${esc(nombre(id))}</span>`).join('')||'<span class="chapa">Escaneen el código para entrar</span>'}</div>`;
     }else if(S.fase==='cuenta'){
@@ -509,6 +525,7 @@ function pintarTele(){
       if(S.castigo) h+='<div class="castigo">🥃 ¡Repetido! Penitencia o shot</div>';
     }
   }
+  if(S.intro&&S.juego!=='menu') h=`<div class="preg">${JUEGOS[S.juego]}</div><div class="reglas">${esc(window.REGLAS?.[S.juego]||'')}</div><button class="oro empezar" data-a="jugar">▶ Empezar a jugar</button>`;
   if(S.tabla) h='<div class="turno">🏆 Tabla de puntuación</div><div class="tabla">'+
     ranking().map((j,i)=>`<div><span>${j.total>0&&i<3?['🥇','🥈','🥉'][i]:'▫️'} ${esc(j.nombre)}</span><b>${j.total}</b></div>`).join('')+'</div>';
   e.classList.toggle('muchos',listaJ().length>12);
@@ -584,6 +601,7 @@ function pintarCel(){
   const hayTele=est&&Date.now()-recibido<25000;
   let h='', pizarra=false;
   if(!hayTele) h='<div class="caja">📺 Esperando la tele…<br><span class="nota">Abre el juego en el computador y déjalo a la vista.</span></div>';
+  else if(est.intro) h=`<div class="caja"><div class="cat">${JUEGOS[est.juego]}</div><div class="preg">👂 Escuchen las reglas en la tele</div></div>`;
   else if(est.juego==='menu') h='<div class="caja">🎉 Ya casi empezamos…</div>';
   else if(X[est.juego]){ h=soy?X[est.juego].cel(est):caja_sin_nombre; pizarra=!!(soy&&X[est.juego].pizarra?.(est)); }
   else if(esMedia(est.juego)) h=soy?celTimbre(est):caja_sin_nombre;

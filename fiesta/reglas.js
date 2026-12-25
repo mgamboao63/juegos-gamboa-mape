@@ -1,0 +1,17 @@
+/* Lo que se explica al elegir cada juego. Si se cambia un texto, hay que volver a grabar su audio. */
+window.REGLAS={
+ "cinco": "Esta es la regla de los cinco segundos. Por turnos, cada jugador tiene solo cinco segundos para nombrar tres cosas. La pregunta aparece cuando empieza el reloj. Al terminar, los demás votan en su celular. Si lo logra, gana un punto. Si no lo logra a tiempo, pierde un punto.",
+ "repite": "En no repetir es la clave, aparece una pregunta, y cada uno escribe su respuesta con el dedo en el celular. Cuando todos envíen, las respuestas salen en la televisión. Quien no repita gana un punto, y quien repita la respuesta de otro, pierde un punto.",
+ "peli": "Vamos con Adivina la película. Van a ver escenas de una película, una por una. Si crees saberla, toca el timbre en tu celular. El primero responde en voz alta. Con la primera imagen ganas tres puntos, con la segunda dos, y después uno.",
+ "cancion": "Vamos con Adivina la canción. Van a escuchar solo el comienzo de una canción. Si la reconoces, toca el timbre en tu celular y di el nombre en voz alta. Con cinco segundos ganas tres puntos, con diez, dos, y con quince, uno.",
+ "imagen": "Vamos con Adivina la imagen. La foto empieza muy borrosa, y se va aclarando con cada pista. Si sabes qué es, toca el timbre en tu celular y responde en voz alta. Entre menos pistas necesites, más puntos ganas.",
+ "impostor": "Vamos con El impostor. Cada uno recibe en su celular una palabra secreta. Todos tienen la misma, menos el impostor. Por turnos, digan una palabra relacionada, sin ser muy obvios. Después debatan y voten. Si atrapan al impostor, ganan un punto. Si se salva, él gana dos.",
+ "probable": "¿Quién es más probable? Aparece una pregunta sobre la familia. Cada uno vota en su celular por la persona que más probablemente haría eso. Cuando todos voten, veremos quién se lleva la corona. Sin enojarse.",
+ "prefiero": "¿Qué prefieres? Verán dos opciones muy difíciles. Debatan un momento y voten en su celular. Quienes elijan lo mismo que la mayoría, ganan un punto.",
+ "tabu": "Vamos con Tabú. Un jugador ve en su celular una palabra secreta, y debe lograr que los demás la adivinen sin decir las palabras prohibidas. Tiene sesenta segundos. Cada acierto suma un punto, y decir una palabra prohibida resta uno.",
+ "mimica": "Vamos con Mímica o dibujo. Quien tiene el turno recibe en su celular un reto secreto, con una condición divertida. Debe actuarlo sin hablar, o dibujarlo para que salga en la televisión. Tiene cuarenta y cinco segundos. Si adivinan, gana un punto.",
+ "bomba": "Esta es la bomba. En la televisión aparece una sílaba. Di una palabra que la tenga, y pasa el turno al siguiente. La bomba explota en cualquier momento, sin avisar. A quien le explote, pierde un punto.",
+ "verdades": "Vamos con Dos verdades y una mentira. Quien tiene el turno cuenta tres cosas sobre su vida: dos son verdad y una es mentira, y la marca en secreto en su celular. Los demás preguntan durante treinta segundos, y luego votan cuál es la mentira.",
+ "emojis": "Vamos con Películas con emojis. En la televisión aparecen unos dibujitos que cuentan una película. Si la descubres, toca el timbre en tu celular y di el nombre en voz alta. Sin pistas vale dos puntos, y con pista, uno.",
+ "canta": "Vamos con Canta el reto. Quien tiene el turno recibe una canción secreta en su celular, y debe cantarla de la forma que diga la televisión, sin decir el título. El primero que toque el timbre y la adivine gana un punto, y el cantante también."
+};
