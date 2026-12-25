@@ -1,0 +1,505 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Fiesta 31 · Gamboa-Mape</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%}
+body{font-family:system-ui,"Segoe UI",sans-serif;color:#fff;background:radial-gradient(circle at 50% -10%,#3b2a7a,#171142 55%,#090720) fixed #171142}
+[hidden]{display:none!important}
+button{font:inherit;color:#fff;background:#ffffff22;border:0;border-radius:10px;padding:11px 13px;cursor:pointer;touch-action:manipulation}
+button.rojo{background:#c02a4c}
+button.verde{background:#1d8a55}
+button.oro{background:#ffd86b;color:#3a1500;font-weight:800}
+button:disabled{opacity:.45}
+h1{font-family:Georgia,serif;color:#ffd86b;text-align:center}
+.fila{display:flex;flex-wrap:wrap;gap:8px;justify-content:center}
+.nota{opacity:.75;font-size:14px;text-align:center}
+#red{position:fixed;left:0;right:0;top:0;background:#c02a4c;text-align:center;padding:6px;z-index:9;display:none}
+
+/* ---------- tele ---------- */
+#tele{height:100%;display:flex;flex-direction:column;padding:1.6vh 1.6vw;gap:1.4vh;overflow:hidden}
+#tele header{display:flex;align-items:center;gap:1vw}
+#tele h1{flex:1;font-size:min(5vh,3.4vw)}
+#tele header button{font-size:13px;padding:7px 10px}
+#medio{flex:1;min-height:0;display:flex;gap:1.4vw}
+#escena{flex:1;min-width:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2.4vh;text-align:center}
+#qrc{width:15vw;align-self:flex-end;text-align:center;font-size:1.8vh}
+#qr{background:#fff;padding:7px;border-radius:8px;margin-bottom:5px}
+#qr img,#qr canvas{width:100%!important;height:auto!important;display:block}
+.cat{font-size:4vh;color:#b9b0ff}
+.preg{font-size:min(10vh,6vw);font-weight:900;line-height:1.15}
+.turno{font-size:6vh;color:#ffd86b;font-weight:800}
+.reloj{font-size:28vh;font-weight:900;line-height:1;color:#ffd86b}
+.chapa{background:#ffffff18;border-radius:99px;padding:1vh 1.6vw;font-size:3vh}
+.chapa.ya{background:#1d8a55}
+.tarjetas{flex:1;min-height:0;width:100%;display:grid;gap:1.2vh;grid-auto-rows:minmax(0,1fr)}
+.tarjeta{min-height:0;min-width:0;display:flex;flex-direction:column;background:#fff;color:#171142;border-radius:12px;padding:.6vh;border:.8vh solid transparent;cursor:pointer}
+.tarjeta img{flex:1;min-height:0;width:100%;object-fit:contain}
+.tarjeta b{font-size:2.8vh}
+.tarjeta.rep{border-color:#e0234e;background:#ffdbe3}
+.foto{flex:1;min-height:0;width:100%;object-fit:contain}
+.castigo{font-size:4.4vh;font-weight:900;background:#c02a4c;border-radius:99px;padding:.8vh 3vw}
+#barra{background:#00000055;border-radius:12px;padding:8px;font-size:14px}
+body.sin-mando #barra{display:none}
+#barra select{font:inherit;font-size:15px;padding:9px;border-radius:10px;border:0;max-width:100%}
+#part{position:fixed;inset:0;background:#000b;display:flex;align-items:center;justify-content:center;z-index:8;padding:3vh}
+#part>div{background:#231a5c;border-radius:16px;padding:20px;width:min(720px,100%);max-height:100%;overflow:auto;display:flex;flex-direction:column;gap:14px;text-align:center}
+#part input{font:inherit;font-size:18px;padding:12px;border-radius:10px;border:0;flex:1;min-width:0}
+
+/* ---------- celular ---------- */
+#cel{max-width:560px;margin:auto;padding:12px 12px 40px;display:flex;flex-direction:column;gap:12px}
+#cel h1{font-size:19px}
+#cel .preg{font-size:25px;text-align:center}
+#cel .cat{font-size:15px;text-align:center}
+#cel input{font:inherit;font-size:18px;padding:12px;border-radius:10px;border:0;flex:1;min-width:0}
+#lienzo{width:100%;aspect-ratio:3/2;background:#fff;border-radius:14px;touch-action:none;display:block}
+.caja{background:#ffffff14;border-radius:14px;padding:14px;display:flex;flex-direction:column;gap:10px;text-align:center}
+.grande{font-size:19px;padding:16px;width:100%}
+
+/* ---------- mando ---------- */
+.mando-p{display:flex;flex-direction:column;gap:9px}
+.mando-p h3{font-size:13px;color:#ffd86b;text-align:center}
+.activo{background:#ffd86b!important;color:#3a1500!important;font-weight:700}
+.marcado{background:#c02a4c!important}
+</style>
+</head>
+<body>
+<div id="red">Sin internet. Reconectando…</div>
+
+<div id="tele" hidden>
+  <header>
+    <h1>🎉 Fiesta 31 · Gamboa-Mape 🎉</h1>
+    <button id="ver-part">👥 Participantes</button>
+    <button data-carga="peli">📁 Películas</button>
+    <button data-carga="cancion">📁 Música</button>
+    <button id="sonido">🔇 Activar sonido</button>
+    <button id="ver-mando">🎛 Controles</button>
+    <button id="completa">⛶</button>
+  </header>
+  <div id="medio"><div id="escena"></div><div id="qrc"><div id="qr"></div>📱 Escanea para jugar</div></div>
+  <div id="barra"></div>
+  <div id="part" hidden><div>
+    <b>👥 Participantes</b>
+    <form id="fp" class="fila"><input id="np" placeholder="Nombre (o varios separados por comas)" autocomplete="off"><button class="verde">Agregar</button></form>
+    <div class="fila" id="lp"></div>
+    <button id="cerrar-part" class="oro">Listo</button>
+  </div></div>
+</div>
+
+<input type="file" id="f-peli" webkitdirectory multiple hidden>
+<input type="file" id="f-cancion" webkitdirectory multiple hidden>
+
+<div id="cel" hidden>
+  <h1>🎉 Fiesta 31 · Gamboa-Mape</h1>
+  <div id="yo"></div>
+  <div id="juego">
+    <div id="info"></div>
+    <div id="pizarra" hidden>
+      <canvas id="lienzo" width="600" height="400"></canvas>
+      <div class="fila" style="margin-top:8px"><button id="deshacer">↩ Deshacer</button><button id="limpiar">🗑 Borrar</button><button id="enviar" class="verde" style="flex:1">Enviar ✔</button></div>
+    </div>
+    <p class="nota" id="aviso"></p>
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/mqtt@5.10.1/dist/mqtt.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<script src="preguntas.js"></script>
+<script>
+const $=id=>document.getElementById(id);
+const esc=t=>String(t).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const P=window.PREGUNTAS;
+function codigo(n){return Array.from(crypto.getRandomValues(new Uint8Array(n)),b=>'abcdefghjkmnpqrstuvwxyz23456789'[b%31]).join('');}
+function leer(k){try{return JSON.parse(localStorage.getItem(k));}catch{return null;}}
+function poner(k,v){try{localStorage.setItem(k,JSON.stringify(v));}catch{}}
+const texto=k=>{try{return localStorage.getItem(k);}catch{return null;}};
+
+/* La misma sala que usa el marcador de Navidad, para compartir participantes y puntos. */
+let sala=new URLSearchParams(location.search).get('s');
+if(!/^[a-z0-9]{8,24}$/.test(sala||'')) sala=texto('gm-sala')||codigo(12);
+try{localStorage.setItem('gm-sala',sala);}catch{}
+const ES_TELE=location.hash==='#tele'||(location.hash!=='#cel'&&innerWidth>=800);
+history.replaceState(null,'','?s='+sala+(ES_TELE?'#tele':'#cel'));
+const RAIZ='juegos-gamboa-mape/'+sala+'/';
+
+const jugadores={};
+const listaJ=()=>Object.entries(jugadores).map(([id,d])=>({id,...d})).sort((a,b)=>(a.t||0)-(b.t||0));
+const nombre=id=>jugadores[id]?.nombre||'?';
+
+const red=mqtt.connect('wss://broker.hivemq.com:8884/mqtt',{reconnectPeriod:2000});
+const publicar=(t,d,retain)=>red.publish(RAIZ+t,d===null?'':JSON.stringify(d),{qos:1,retain:!!retain});
+red.on('connect',()=>{
+  $('red').style.display='none';
+  red.subscribe([RAIZ+'jugadores/+',RAIZ+'fiesta/'+(ES_TELE?'cmd':'estado')],{qos:1});
+});
+red.on('offline',()=>$('red').style.display='block');
+red.on('message',(t,m)=>{
+  const p=t.slice(RAIZ.length);
+  let d=null;
+  if(m.length){ try{d=JSON.parse(m.toString());}catch{return;} if(!d||typeof d!=='object') return; }
+  if(p.startsWith('jugadores/')){
+    const id=p.slice(10);
+    if(!/^[a-z0-9]+$/.test(id)) return;
+    if(d) jugadores[id]=d; else delete jugadores[id];
+    repintar();
+  }else if(p==='fiesta/cmd'&&ES_TELE&&d) recibir(d);
+  else if(p==='fiesta/estado'&&!ES_TELE&&d) llegaEstado(d);
+});
+
+const JUEGOS={cinco:'⏱ 5 segundos',repite:'🙊 No repetir',peli:'🎬 Adivina la película',cancion:'🎵 Adivina la canción'};
+const esMedia=j=>j==='peli'||j==='cancion';
+// entre menos pistas, más puntos: 3, 2 o 1
+const valor=s=>Math.max(1,s.juego==='peli'?3-s.img:4-(s.dur||5)/5);
+
+/* ================= MANDO (igual en la tele y en el celular) ================= */
+function htmlMando(s){
+  const b=(a,v,t,cls='')=>`<button class="${cls}" data-a="${a}" data-v="${esc(v)}">${t}</button>`;
+  let h='<div class="mando-p"><div class="fila">'+Object.entries(JUEGOS).map(([k,t])=>b('juego',k,t,s.juego===k?'activo':'')).join('')+'</div>';
+  if(s.juego==='menu') return h+'<p class="nota">Elige un juego.</p></div>';
+  h+='<div class="fila"><label>Categoría: <select data-cat>'+(s.cats||[]).map((c,i)=>`<option value="${i}" ${i===s.cat?'selected':''}>${esc(c)}</option>`).join('')+'</select></label></div>';
+  if(esMedia(s.juego)){
+    if(!(s.cats||[]).length) return h+'<p class="nota">Primero carga los archivos en la tele con los botones 📁.</p></div>';
+    h+='<div class="fila">';
+    if(s.juego==='peli') h+=b('mas','',`🖼 Otra imagen (${s.img+1} de ${s.nimg})`,'oro');
+    else h+=[5,10,15].map(n=>b('tocar',n,`▶ ${n} segundos`,'oro')).join('')+b('parar','','⏹ Parar');
+    h+=b('resp','','👀 Mostrar respuesta')+b('sig','','⏭ Siguiente')+'</div>';
+    h+=`<h3>¿Quién adivinó? (+${valor(s)})</h3><div class="fila">`+(listaJ().map(j=>b('gana',j.id,esc(j.nombre),s.ganador===j.id?'activo':'')).join('')||'<span class="nota">Aún no hay participantes</span>')+'</div>';
+  }else if(s.juego==='cinco'){
+    h+='<h3>Turno de</h3><div class="fila">'+(listaJ().map(j=>b('turno',j.id,esc(j.nombre),j.id===s.turno?'activo':'')).join('')||'<span class="nota">Aún no hay participantes</span>')+'</div><div class="fila">';
+    if(s.fase==='listo') h+=b('empezar','','▶ Empezar los 5 segundos','oro');
+    if(s.fase==='juzga') h+=b('logro','','✅ Lo logró (+1)','verde')+b('fallo','','❌ Penitencia','rojo');
+    h+=b('sig','','⏭ Siguiente')+'</div>';
+  }else{
+    if(s.fase==='escribe') h+='<div class="fila">'+b('mostrar','','👀 Mostrar ya','oro')+b('sig','','⏭ Cambiar pregunta')+'</div><h3>Jugando (toca ✕ si alguien no va a jugar)</h3><div class="fila">'+s.en.map(id=>b('quitar',id,esc(nombre(id))+' ✕')).join('')+'</div>';
+    if(s.fase==='muestra'){
+      h+='<h3>Toca a quienes repitieron</h3><div class="fila">'+s.enviaron.map(id=>b('rep',id,esc(nombre(id)),s.rep.includes(id)?'marcado':'')).join('')+'</div>';
+      h+='<div class="fila">'+`<button class="verde" data-a="sumar" ${s.sumado?'disabled':''}>+1 a los que no repitieron</button>`+b('sig','','⏭ Siguiente pregunta','oro')+'</div>';
+    }
+  }
+  return h+'</div>';
+}
+
+/* ================= TELE: aquí vive el juego ================= */
+const S=Object.assign({juego:'menu',cat:0,preg:'',turno:'',en:[],usadas:{}},leer('gm-fiesta-'+sala)||{});
+Object.assign(S,{fase:'listo',enviaron:[],rep:[],sumado:false,castigo:false,ronda:Date.now(),fin:0,item:'',img:0,nimg:0,dur:0,ganador:''});
+let dibujos={}, audio=null, ultimoSeg=0;
+
+function pitar(f,d){
+  if(!audio) return;
+  const o=audio.createOscillator(), g=audio.createGain();
+  o.frequency.value=f; g.gain.setValueAtTime(.3,audio.currentTime); g.gain.exponentialRampToValueAtTime(.001,audio.currentTime+d);
+  o.connect(g).connect(audio.destination); o.start(); o.stop(audio.currentTime+d);
+}
+const resta=()=>Math.max(0,Math.ceil((S.fin-Date.now())/1000));
+function difundir(){
+  const {usadas,fin,item,...s}=S;   // el título nunca viaja a los celulares
+  publicar('fiesta/estado',{...s,cats:cats(),seg:resta(),hora:Date.now()},true);
+}
+function cambio(){ poner('gm-fiesta-'+sala,{juego:S.juego,cat:S.cat,preg:S.preg,turno:S.turno,en:S.en,usadas:S.usadas}); pintarTele(); difundir(); }
+
+/* ---------- películas y canciones: se leen del disco, nunca se envían ---------- */
+const biblio={peli:[],cancion:[]};
+const cats=()=>S.juego==='menu'?[]:esMedia(S.juego)?[...new Set(biblio[S.juego].map(f=>f.cat))]:Object.keys(P[S.juego]);
+const ficha=()=>biblio[S.juego]?.find(f=>f.id===S.item);
+const musica=new Audio();
+let cortar=0, urlImg='', urlDe='';
+function parar(){ clearTimeout(cortar); musica.pause(); }
+function tocar(n){
+  const f=ficha(); if(!f) return;
+  parar();
+  if(musica.dataset.id!==f.id){ URL.revokeObjectURL(musica.src); musica.src=URL.createObjectURL(f.archivos[0]); musica.dataset.id=f.id; }
+  musica.currentTime=0;
+  S.dur=Math.max(S.dur,n);
+  musica.play().then(()=>cortar=setTimeout(()=>musica.pause(),n*1000)).catch(()=>{ $('sonido').textContent='🔇 ¡Toca aquí para el sonido!'; });
+}
+function indexar(tipo,archivos){
+  const mapa=new Map(), orden=(a,b)=>a.localeCompare(b,'es',{numeric:true});
+  const sirve=tipo==='peli'?/\.(jpe?g|png|webp|gif|bmp|avif)$/i:/\.(mp3|m4a|aac|ogg|wav|flac|opus)$/i;
+  for(const a of [...archivos].filter(a=>sirve.test(a.name)).sort((x,y)=>orden(x.webkitRelativePath,y.webkitRelativePath))){
+    const ruta=a.webkitRelativePath.split('/');
+    let cat,titulo,id;
+    if(tipo==='peli'){ if(ruta.length<3) continue; titulo=ruta.at(-2); cat=ruta.length>3?ruta.at(-3):'Películas'; id=ruta.slice(0,-1).join('/'); }
+    else{ titulo=a.name.replace(/\.[^.]+$/,'').replace(/^\d+\s*[.\-_)]\s*/,''); cat=ruta.length>2?ruta.at(-2):'Canciones'; id=a.webkitRelativePath; }
+    if(!mapa.has(id)) mapa.set(id,{id,cat,titulo,archivos:[]});
+    mapa.get(id).archivos.push(a);
+  }
+  return [...mapa.values()];
+}
+function almacen(modo,fn){
+  return new Promise((ok,mal)=>{
+    const p=indexedDB.open('gm-fiesta',1);
+    p.onupgradeneeded=()=>p.result.createObjectStore('lib');
+    p.onerror=()=>mal(p.error);
+    p.onsuccess=()=>{ const t=p.result.transaction('lib',modo), q=fn(t.objectStore('lib')); t.oncomplete=()=>{p.result.close();ok(q.result);}; t.onerror=t.onabort=()=>{p.result.close();mal(t.error);}; };
+  });
+}
+async function cargar(tipo,archivos){
+  const l=indexar(tipo,archivos);
+  if(!l.length) return avisoTele(tipo==='peli'?'No encontré imágenes. Cada película va en su propia carpeta, dentro de la carpeta que elijas.':'No encontré canciones en esa carpeta.');
+  parar(); musica.dataset.id=''; urlDe='';
+  biblio[tipo]=l;
+  let guardado=true;
+  await almacen('readwrite',o=>o.put(l,tipo)).catch(()=>guardado=false);
+  accion('juego',tipo);
+  avisoTele(`Listo: ${l.length} ${tipo==='peli'?'películas':'canciones'}.`+(guardado?'':' No se pudieron guardar: habrá que cargarlas otra vez al recargar.'));
+}
+function avisoTele(t){ const d=$('red'); d.textContent=t; d.style.display='block'; setTimeout(()=>{ d.style.display='none'; d.textContent='Sin internet. Reconectando…'; },5000); }
+
+function nuevaPregunta(){
+  parar();
+  if(esMedia(S.juego)){
+    const c=cats(), cat=c[S.cat]||c[S.cat=0], clave=S.juego+cat, todas=biblio[S.juego].filter(f=>f.cat===cat);
+    let usadas=S.usadas[clave]||[], libres=todas.filter(f=>!usadas.includes(f.id));
+    if(!libres.length){ usadas=[]; libres=todas.filter(f=>f.id!==S.item); if(!libres.length) libres=todas; }
+    const f=libres[Math.floor(Math.random()*libres.length)];
+    if(f) S.usadas[clave]=[...usadas,f.id];
+    Object.assign(S,{item:f?f.id:'',img:0,nimg:f?f.archivos.length:0,dur:0,ganador:'',fase:'ver',castigo:false,ronda:Date.now(),fin:0});
+    return;
+  }
+  const c=cats(), cat=c[S.cat]||c[S.cat=0], clave=S.juego+cat;
+  let usadas=S.usadas[clave]||[];
+  let libres=P[S.juego][cat].filter(q=>!usadas.includes(q));
+  if(!libres.length){ usadas=[]; libres=P[S.juego][cat].filter(q=>q!==S.preg); }
+  S.preg=libres[Math.floor(Math.random()*libres.length)];
+  S.usadas[clave]=[...usadas,S.preg];
+  dibujos={};   // las respuestas se borran al pasar de pregunta
+  Object.assign(S,{fase:S.juego==='cinco'?'listo':'escribe',enviaron:[],rep:[],sumado:false,castigo:false,ronda:Date.now(),fin:0});
+}
+function siguienteTurno(){
+  const l=listaJ();
+  S.turno=l.length?l[(l.findIndex(j=>j.id===S.turno)+1)%l.length].id:'';
+}
+function punto(id,juego,pts=1){ publicar('puntos/'+codigo(10),{jugador:id,juego,pts,hora:Date.now()},true); }
+function cuentaAtras(fase){ S.fase=fase; S.fin=Date.now()+5000; ultimoSeg=0; }
+const todosListos=()=>S.en.length&&S.en.every(id=>S.enviaron.includes(id));
+
+function accion(a,v){
+  if(a==='juego'&&JUEGOS[v]){ S.juego=v; S.cat=0; nuevaPregunta(); if(v==='cinco'&&!jugadores[S.turno]) siguienteTurno(); }
+  else if(S.juego==='menu') return;
+  else if(a==='mas'&&S.juego==='peli'&&S.fase==='ver'&&S.img<S.nimg-1) S.img++;
+  else if(a==='tocar'&&S.juego==='cancion'&&[5,10,15].includes(Number(v))) tocar(Number(v));
+  else if(a==='parar') parar();
+  else if(a==='resp'&&esMedia(S.juego)&&S.item) S.fase='resp';
+  else if(a==='gana'&&esMedia(S.juego)&&S.item&&!S.ganador&&jugadores[v]){ parar(); punto(v,S.juego==='peli'?'Película':'Canción',valor(S)); S.ganador=v; S.fase='resp'; }
+  else if(a==='cat'){ S.cat=Math.max(0,Number(v)||0); nuevaPregunta(); }
+  else if(a==='sig'){ if(S.juego==='cinco') siguienteTurno(); nuevaPregunta(); }
+  else if(a==='turno'&&jugadores[v]){ S.turno=v; if(S.fase!=='listo') nuevaPregunta(); }
+  else if(a==='empezar'&&S.juego==='cinco'&&S.fase==='listo'){ cuentaAtras('corre'); pitar(880,.15); }
+  else if(a==='logro'&&S.fase==='juzga'){ if(jugadores[S.turno]) punto(S.turno,'5 segundos'); siguienteTurno(); nuevaPregunta(); }
+  else if(a==='fallo'&&S.fase==='juzga'){ S.fase='fin'; S.castigo=true; }
+  else if(a==='mostrar'&&S.fase==='escribe'&&S.enviaron.length) cuentaAtras('cuenta');
+  else if(a==='quitar'){ S.en=S.en.filter(x=>x!==v); delete dibujos[v]; S.enviaron=S.enviaron.filter(x=>x!==v); if(S.fase==='escribe'&&todosListos()) cuentaAtras('cuenta'); }
+  else if(a==='rep'&&S.fase==='muestra'&&!S.sumado){ S.rep=S.rep.includes(v)?S.rep.filter(x=>x!==v):[...S.rep,v]; S.castigo=S.rep.length>0; }
+  else if(a==='sumar'&&S.fase==='muestra'&&!S.sumado){ S.sumado=true; S.enviaron.filter(id=>!S.rep.includes(id)&&jugadores[id]).forEach(id=>punto(id,'No repetir')); }
+  else return;
+  cambio();
+}
+
+function recibir(d){
+  if(d.t==='dir') return accion(d.a,d.v);
+  if(d.t==='entrar'){
+    const id=d.id;
+    if(!jugadores[id]) return;
+    if(!S.en.includes(id)) S.en.push(id);
+    S.saludo={aparato:d.aparato,id};
+    return cambio();
+  }
+  if(d.t==='resp'){
+    if(S.juego!=='repite'||S.fase!=='escribe'||d.ronda!==S.ronda||!jugadores[d.id]) return;
+    if(typeof d.img!=='string'||d.img.length>200000||!/^data:image\/png;base64,[A-Za-z0-9+\/=]+$/.test(d.img)) return;
+    dibujos[d.id]=d.img;
+    if(!S.en.includes(d.id)) S.en.push(d.id);
+    if(!S.enviaron.includes(d.id)) S.enviaron.push(d.id);
+    pitar(660,.12);
+    if(todosListos()) cuentaAtras('cuenta');
+    cambio();
+  }
+}
+
+function pintarTele(){
+  const e=$('escena');
+  let h='';
+  if(S.juego==='menu'){
+    h=`<div class="preg">¡Vamos a jugar!</div><div class="fila">${listaJ().map(j=>`<span class="chapa ya">${esc(j.nombre)}</span>`).join('')||'<span class="chapa">Empiecen con 👥 Participantes</span>'}</div><div class="fila">${Object.entries(JUEGOS).map(([k,t])=>`<button class="oro" style="font-size:3.4vh" data-a="juego" data-v="${k}">${t}</button>`).join('')}</div>`;
+  }else if(esMedia(S.juego)){
+    const f=ficha(), peli=S.juego==='peli';
+    h=`<div class="cat">${JUEGOS[S.juego]}${f?' · '+esc(f.cat):''}</div>`;
+    if(!f) h+=`<div class="turno">Carga tus archivos con el botón<br>${peli?'📁 Películas':'📁 Música'}</div>`;
+    else{
+      if(peli){
+        const clave=f.id+'#'+S.img;
+        if(urlDe!==clave){ URL.revokeObjectURL(urlImg); urlImg=URL.createObjectURL(f.archivos[S.img]||f.archivos[0]); urlDe=clave; }
+        h+=`<img class="foto" src="${urlImg}" alt="">`;
+      }else h+=`<div class="reloj" style="font-size:22vh">🎵</div><div class="turno">${S.dur?'¿Cuál es?':'¿Listos para escuchar?'}</div>`;
+      if(S.fase==='resp') h+=`<div class="preg" style="font-size:min(7vh,4.4vw)">${esc(f.titulo)}</div>`;
+      else h+=`<div class="chapa">Vale ${valor(S)} punto${valor(S)>1?'s':''}${peli?` · imagen ${S.img+1} de ${S.nimg}`:''}</div>`;
+      if(S.ganador) h+=`<div class="turno">🎉 ${esc(nombre(S.ganador))} +${valor(S)}</div>`;
+    }
+  }else{
+    const cat=cats()[S.cat];
+    h=`<div class="cat">${S.juego==='cinco'?'Regla de los 5 segundos':'No repetir es la clave'} · ${esc(cat)}</div>`;
+    if(S.juego==='cinco'){
+      h+=S.turno?`<div class="turno">Turno de ${esc(nombre(S.turno))}</div>`:'';
+      if(S.fase==='listo') h+='<div class="preg">¿Listo? 🤫<br>La pregunta sale al empezar</div>';
+      else h+=`<div class="preg">Nombra ${esc(S.preg)}</div>`;
+      if(S.fase==='corre') h+=`<div class="reloj">${resta()}</div>`;
+      if(S.fase==='juzga') h+='<div class="turno">⏰ ¡Tiempo! ¿Lo logró?</div>';
+      if(S.castigo) h+='<div class="castigo">🥃 ¡Penitencia o shot!</div>';
+    }else if(S.fase==='escribe'){
+      h+=`<div class="preg">${esc(S.preg)}</div><div class="turno">✍️ Escriban en el celular</div><div class="fila">${S.en.map(id=>`<span class="chapa ${S.enviaron.includes(id)?'ya':''}">${S.enviaron.includes(id)?'✔ ':'… '}${esc(nombre(id))}</span>`).join('')||'<span class="chapa">Escaneen el código para entrar</span>'}</div>`;
+    }else if(S.fase==='cuenta'){
+      h+=`<div class="preg">${esc(S.preg)}</div><div class="reloj">${resta()}</div>`;
+    }else{
+      const n=S.enviaron.length, cols=n<=3?n||1:n<=8?Math.ceil(n/2):Math.ceil(Math.sqrt(n*1.3));
+      h+=`<div class="turno" style="font-size:4.5vh">${esc(S.preg)}</div><div class="tarjetas" style="grid-template-columns:repeat(${cols},minmax(0,1fr))">`+
+        S.enviaron.map(id=>`<div class="tarjeta ${S.rep.includes(id)?'rep':''}" data-a="rep" data-v="${esc(id)}"><img src="${dibujos[id]}" alt=""><b>${esc(nombre(id))}${S.rep.includes(id)?' 🔁':''}</b></div>`).join('')+'</div>';
+      if(S.castigo) h+='<div class="castigo">🥃 ¡Repetido! Penitencia o shot</div>';
+    }
+  }
+  e.innerHTML=h;
+  $('qrc').hidden=S.juego!=='menu'&&S.juego!=='repite';
+  $('barra').innerHTML=htmlMando({...S,cats:cats()});
+}
+
+/* ================= CELULAR ================= */
+let aparato=texto('gm-aparato'); if(!aparato){aparato=codigo(10);try{localStorage.setItem('gm-aparato',aparato);}catch{}}
+let yo=texto('gm-yo')||'', est=null, recibido=0, ronda=0, trazos=[], trazo=null, enviando=0, saludado=false, entrando='';
+let corrigiendo=false, ultimaFirma='';
+
+function entrar(id){
+  entrando=id;
+  publicar('fiesta/cmd',{t:'entrar',id,aparato});
+  $('aviso').textContent='Entrando…';
+}
+function llegaEstado(s){
+  if(Date.now()-s.hora>60000&&!est) s.vieja=true;
+  est=s; recibido=s.vieja?0:Date.now();
+  if(entrando&&s.saludo?.aparato===aparato){ yo=s.saludo.id; entrando=''; try{localStorage.setItem('gm-yo',yo);}catch{} $('aviso').textContent=''; }
+  if(s.ronda!==ronda){ ronda=s.ronda; trazos=[]; enviando=0; corrigiendo=false; redibujar(); $('aviso').textContent=''; }
+  if(enviando&&s.enviaron.includes(yo)){ enviando=0; corrigiendo=false; $('aviso').textContent=''; }
+  // quien ya había entrado otro día vuelve a anotarse solo, una vez
+  if(!saludado&&recibido&&jugadores[yo]){ saludado=true; if(!s.en.includes(yo)) entrar(yo); }
+  pintarCel();
+}
+
+function pintarCel(){
+  const soy=yo&&jugadores[yo];
+  // identidad (no se redibuja mientras escriben el nombre)
+  const firma=soy?'s'+yo+nombre(yo):'n'+listaJ().map(j=>j.id+j.nombre).join();
+  if(firma!==ultimaFirma){
+    ultimaFirma=firma;
+    $('yo').innerHTML=soy?`<p class="nota">Juegas como <b>${esc(nombre(yo))}</b> · <button id="soyotro">cambiar</button></p>`:
+      `<div class="caja"><b>¿Quién eres?</b><div class="fila">${listaJ().map(j=>`<button class="grande" data-soy="${esc(j.id)}">${esc(j.nombre)}</button>`).join('')||'<span class="nota">Primero agreguen los participantes en la tele.</span>'}</div></div>`;
+  }
+  const hayTele=est&&Date.now()-recibido<25000;
+  let h='', pizarra=false;
+  if(!hayTele) h='<div class="caja">📺 Esperando la tele…<br><span class="nota">Abre el juego en el computador y déjalo a la vista.</span></div>';
+  else if(est.juego==='menu') h='<div class="caja">🎉 Ya casi empezamos…</div>';
+  else if(est.juego!=='repite') h='<div class="caja"><div class="preg">📺 ¡Miren la tele!</div></div>';
+  else if(est.fase==='escribe'){
+    h=`<div class="caja"><div class="cat">${esc(Object.keys(P.repite)[est.cat])}</div><div class="preg">${esc(est.preg)}</div></div>`;
+    if(soy&&(!est.enviaron.includes(yo)||corrigiendo||enviando)) pizarra=true;
+    else if(soy) h+='<div class="caja">✅ ¡Enviado! Esperando a los demás…<button id="corregir">✏️ Corregir</button></div>';
+  }else h='<div class="caja"><div class="preg">📺 ¡Miren la tele!</div></div>';
+  $('info').innerHTML=h;
+  $('pizarra').hidden=!pizarra;
+  $('enviar').disabled=!!enviando;
+}
+const repintar=()=>{ if(!ES_TELE) return pintarCel(); if(!$('part').hidden) pintarPart(); pintarTele(); };
+
+/* dibujo con el dedo */
+const lz=$('lienzo'), cx=lz.getContext('2d');
+function redibujar(){
+  cx.fillStyle='#fff'; cx.fillRect(0,0,lz.width,lz.height);
+  cx.strokeStyle='#14104a'; cx.lineWidth=10; cx.lineCap=cx.lineJoin='round';
+  for(const t of trazos){ cx.beginPath(); t.forEach((p,i)=>i?cx.lineTo(...p):cx.moveTo(...p)); if(t.length===1) cx.lineTo(t[0][0]+.1,t[0][1]); cx.stroke(); }
+}
+const punto2=ev=>{const r=lz.getBoundingClientRect();return[(ev.clientX-r.left)*lz.width/r.width,(ev.clientY-r.top)*lz.height/r.height];};
+lz.addEventListener('pointerdown',ev=>{ if(!ev.isPrimary) return; ev.preventDefault(); try{lz.setPointerCapture(ev.pointerId);}catch{} trazo=[punto2(ev)]; trazos.push(trazo); redibujar(); });
+lz.addEventListener('pointermove',ev=>{ if(trazo&&ev.isPrimary){ trazo.push(punto2(ev)); redibujar(); } });
+for(const t of ['pointerup','pointercancel']) lz.addEventListener(t,()=>trazo=null);
+redibujar();
+
+function enviarDibujo(){
+  if(!trazos.length) return $('aviso').textContent='Escribe tu respuesta con el dedo primero.';
+  if(!red.connected) return $('aviso').textContent='Sin internet, intenta otra vez.';
+  const marca=enviando=Date.now();
+  // al corregir, la tele ya me tiene como enviado: basta con mandarlo
+  publicar('fiesta/cmd',{t:'resp',id:yo,ronda,img:lz.toDataURL('image/png')});
+  $('aviso').textContent='Enviando…';
+  pintarCel();
+  setTimeout(()=>{ if(enviando===marca){ enviando=0; corrigiendo=true; $('aviso').textContent='No llegó. Toca Enviar otra vez.'; pintarCel(); } },6000);
+}
+
+/* ================= toques ================= */
+document.addEventListener('click',ev=>{
+  const b=ev.target.closest('[data-a],button'); if(!b) return;
+  if(b.dataset.a){
+    if(ES_TELE) accion(b.dataset.a,b.dataset.v);
+    else publicar('fiesta/cmd',{t:'dir',a:b.dataset.a,v:b.dataset.v});
+    return;
+  }
+  if(b.dataset.carga) $('f-'+b.dataset.carga).click();
+  else if(b.id==='sonido'){ audio=audio||new AudioContext(); audio.resume(); pitar(880,.2); b.textContent='🔊 Sonido listo'; }
+  else if(b.id==='ver-mando') document.body.classList.toggle('sin-mando');
+  else if(b.id==='ver-part'){ $('part').hidden=false; pintarPart(); $('np').focus(); }
+  else if(b.id==='cerrar-part') $('part').hidden=true;
+  else if(b.dataset.fuera) quitarJugador(b.dataset.fuera);
+  else if(b.id==='completa') document.documentElement.requestFullscreen().catch(()=>{});
+  else if(b.dataset.soy) entrar(b.dataset.soy);
+  else if(b.id==='soyotro'){ yo=''; try{localStorage.removeItem('gm-yo');}catch{} pintarCel(); }
+  else if(b.id==='limpiar'){ trazos=[]; redibujar(); }
+  else if(b.id==='deshacer'){ trazos.pop(); redibujar(); }
+  else if(b.id==='enviar') enviarDibujo();
+  else if(b.id==='corregir'){ corrigiendo=true; pintarCel(); }
+});
+function pintarPart(){
+  $('lp').innerHTML=listaJ().map(j=>`<button data-fuera="${esc(j.id)}">${esc(j.nombre)} ✕</button>`).join('')||'<span class="nota">Todavía no hay nadie.</span>';
+}
+$('fp').addEventListener('submit',ev=>{
+  ev.preventDefault();
+  $('np').value.split(',').map(n=>n.trim().replace(/\s+/g,' ').slice(0,30)).filter(Boolean).forEach((n,i)=>{
+    if(listaJ().some(j=>String(j.nombre).toLowerCase()===n.toLowerCase())) return;
+    const id=codigo(10); jugadores[id]={nombre:n,t:Date.now()+i}; publicar('jugadores/'+id,jugadores[id],true);
+  });
+  $('np').value=''; $('np').focus(); pintarPart(); pintarTele();
+});
+function quitarJugador(id){
+  delete jugadores[id]; publicar('jugadores/'+id,null,true);
+  S.en=S.en.filter(x=>x!==id); S.enviaron=S.enviaron.filter(x=>x!==id); delete dibujos[id];
+  if(S.turno===id) siguienteTurno();
+  pintarPart(); cambio();
+}
+document.addEventListener('change',ev=>{ if('cat' in ev.target.dataset) accion('cat',ev.target.value); });
+
+/* ================= arranque ================= */
+if(ES_TELE){
+  $('tele').hidden=false;
+  new QRCode($('qr'),{text:location.origin+location.pathname+'?s='+sala+'#cel',width:320,height:320,correctLevel:QRCode.CorrectLevel.M});
+  setInterval(()=>{
+    if(S.fase!=='corre'&&S.fase!=='cuenta') return;
+    const r=resta();
+    if(r===0){
+      if(S.fase==='corre'){ S.fase='juzga'; pitar(220,.9); } else { S.fase='muestra'; pitar(990,.4); }
+      cambio();
+    }else if(r!==ultimoSeg){ ultimoSeg=r; pitar(520,.1); pintarTele(); difundir(); }
+  },100);
+  setInterval(difundir,8000);
+  for(const t of ['peli','cancion']) $('f-'+t).addEventListener('change',ev=>{ cargar(t,ev.target.files).then(()=>ev.target.value=''); });
+  Promise.all(['peli','cancion'].map(t=>almacen('readonly',o=>o.get(t)).then(l=>{ if(l) biblio[t]=l; }).catch(()=>{})))
+    .then(()=>{ if(S.juego!=='menu') nuevaPregunta(); cambio(); });
+  red.on('connect',()=>setTimeout(()=>{ pintarTele(); difundir(); },700));
+  pintarTele();
+}else{
+  $('cel').hidden=false;
+  setInterval(pintarCel,5000);
+  navigator.wakeLock?.request('screen').catch(()=>{});
+  document.addEventListener('visibilitychange',()=>{ if(!document.hidden) navigator.wakeLock?.request('screen').catch(()=>{}); });
+  pintarCel();
+}
+</script>
+</body>
+</html>
