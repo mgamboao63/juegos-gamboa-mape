@@ -65,6 +65,10 @@ body.sin-mando #barra{display:none}
 /* ---------- mando ---------- */
 .mando-p{display:flex;flex-direction:column;gap:9px}
 .mando-p h3{font-size:13px;color:#ffd86b;text-align:center}
+.marca{display:inline-flex;align-items:center;gap:6px;background:#ffffff14;border-radius:10px;padding:4px 4px 4px 10px}
+.marca button{padding:8px 11px;font-weight:800}
+.tabla{font-size:min(3.6vh,2.4vw);display:grid;grid-template-columns:repeat(auto-fit,minmax(15em,1fr));gap:1vh 1.4vw;width:100%}
+.tabla div{display:flex;justify-content:space-between;gap:1em;background:#ffffff18;border-radius:10px;padding:.8vh 1vw}
 .activo{background:#ffd86b!important;color:#3a1500!important;font-weight:700}
 .marcado{background:#c02a4c!important}
 </style>
@@ -146,12 +150,16 @@ const RAIZ='juegos-gamboa-mape/'+sala+'/';
 const jugadores={};
 const listaJ=()=>Object.entries(jugadores).map(([id,d])=>({id,...d})).sort((a,b)=>(a.t||0)-(b.t||0));
 const nombre=id=>jugadores[id]?.nombre||'?';
+const puntos={};
+const total=id=>Object.values(puntos).filter(p=>p.jugador===id).reduce((n,p)=>n+(Math.trunc(Number(p.pts))||0),0);
+const ranking=()=>listaJ().map(j=>({...j,total:total(j.id)})).sort((a,b)=>b.total-a.total);
+let verPts=false;
 
 const red=mqtt.connect('wss://broker.hivemq.com:8884/mqtt',{reconnectPeriod:2000});
 const publicar=(t,d,retain)=>red.publish(RAIZ+t,d===null?'':JSON.stringify(d),{qos:1,retain:!!retain});
 red.on('connect',()=>{
   $('red').style.display='none';
-  red.subscribe([RAIZ+'jugadores/+',RAIZ+'fiesta/'+(ES_TELE?'cmd':'estado')],{qos:1});
+  red.subscribe([RAIZ+'jugadores/+',RAIZ+'puntos/+',RAIZ+'fiesta/'+(ES_TELE?'cmd':'estado')],{qos:1});
 });
 red.on('offline',()=>$('red').style.display='block');
 red.on('message',(t,m)=>{
@@ -162,6 +170,9 @@ red.on('message',(t,m)=>{
     const id=p.slice(10);
     if(!/^[a-z0-9]+$/.test(id)) return;
     if(d) jugadores[id]=d; else delete jugadores[id];
+    repintar();
+  }else if(p.startsWith('puntos/')){
+    if(d) puntos[p.slice(7)]=d; else delete puntos[p.slice(7)];
     repintar();
   }else if(p==='fiesta/cmd'&&ES_TELE&&d) recibir(d);
   else if(p==='fiesta/estado'&&!ES_TELE&&d) llegaEstado(d);
@@ -176,6 +187,9 @@ const valor=s=>Math.max(1,s.juego==='peli'?3-s.img:4-(s.dur||5)/5);
 function htmlMando(s){
   const b=(a,v,t,cls='')=>`<button class="${cls}" data-a="${a}" data-v="${esc(v)}">${t}</button>`;
   let h='<div class="mando-p"><div class="fila">'+Object.entries(JUEGOS).map(([k,t])=>b('juego',k,t,s.juego===k?'activo':'')).join('')+'</div>';
+  const pts=`<div class="fila"><button data-ui="pts" class="${verPts?'activo':''}">➕➖ Puntos</button>${b('tabla','',s.tabla?'🎮 Volver al juego':'🏆 Ver tabla',s.tabla?'activo':'')}</div>`+
+    (verPts?'<div class="fila">'+ranking().map(j=>`<span class="marca">${esc(j.nombre)} <b>${j.total}</b>${b('pto',j.id+'|-1','−1','rojo')}${b('pto',j.id+'|1','+1','verde')}</span>`).join('')+'</div>':'');
+  h+=pts;
   if(s.juego==='menu') return h+'<p class="nota">Elige un juego.</p></div>';
   h+='<div class="fila"><label>Categoría: <select data-cat>'+(s.cats||[]).map((c,i)=>`<option value="${i}" ${i===s.cat?'selected':''}>${esc(c)}</option>`).join('')+'</select></label></div>';
   if(esMedia(s.juego)){
@@ -203,7 +217,7 @@ function htmlMando(s){
 
 /* ================= TELE: aquí vive el juego ================= */
 const S=Object.assign({juego:'menu',cat:0,preg:'',turno:'',en:[],usadas:{}},leer('gm-fiesta-'+sala)||{});
-Object.assign(S,{fase:'listo',enviaron:[],rep:[],sumado:false,castigo:false,ronda:Date.now(),fin:0,item:'',img:0,nimg:0,dur:0,ganador:'',quien:'',veredicto:''});
+Object.assign(S,{tabla:false,fase:'listo',enviaron:[],rep:[],sumado:false,castigo:false,ronda:Date.now(),fin:0,item:'',img:0,nimg:0,dur:0,ganador:'',quien:'',veredicto:''});
 let dibujos={}, audio=null, ultimoSeg=0;
 
 function pitar(f,d){
@@ -305,6 +319,13 @@ const todosListos=()=>S.en.length&&S.en.every(id=>S.enviaron.includes(id));
 
 function accion(a,v){
   if(a==='nuevo') agregar(v);
+  else if(a==='tabla') S.tabla=!S.tabla;
+  else if(a==='pto'){
+    const [id,n]=String(v).split('|');
+    if(!jugadores[id]||(n!=='1'&&n!=='-1')) return;
+    punto(id,n==='1'?'Punto extra':'Penalización',Number(n));
+    return;   // la pantalla se actualiza cuando llega el punto
+  }
   else if(a==='juego'&&JUEGOS[v]){ S.juego=v; S.cat=0; nuevaPregunta(); if(v==='cinco'&&!jugadores[S.turno]) siguienteTurno(); }
   else if(S.juego==='menu') return;
   else if(a==='mas'&&S.juego==='peli'&&S.fase==='ver'&&S.img<S.nimg-1){ S.img++; S.veredicto=''; }
@@ -325,6 +346,7 @@ function accion(a,v){
   else if(a==='rep'&&S.fase==='muestra'&&!S.sumado){ S.rep=S.rep.includes(v)?S.rep.filter(x=>x!==v):[...S.rep,v]; S.castigo=S.rep.length>0; }
   else if(a==='sumar'&&S.fase==='muestra'&&!S.sumado){ S.sumado=true; S.enviaron.filter(id=>!S.rep.includes(id)&&jugadores[id]).forEach(id=>punto(id,'No repetir')); }
   else return;
+  if(a!=='tabla'&&a!=='nuevo') S.tabla=false;
   cambio();
 }
 
@@ -392,6 +414,8 @@ function pintarTele(){
       if(S.castigo) h+='<div class="castigo">🥃 ¡Repetido! Penitencia o shot</div>';
     }
   }
+  if(S.tabla) h='<div class="turno">🏆 Tabla de puntuación</div><div class="tabla">'+
+    ranking().map((j,i)=>`<div><span>${j.total>0&&i<3?['🥇','🥈','🥉'][i]:'▫️'} ${esc(j.nombre)}</span><b>${j.total}</b></div>`).join('')+'</div>';
   e.innerHTML=h;
   $('qrc').hidden=S.juego!=='menu'&&S.juego!=='repite';
   $('barra').innerHTML=htmlMando({...S,cats:cats()});
@@ -488,6 +512,7 @@ function enviarDibujo(){
 /* ================= toques ================= */
 document.addEventListener('click',ev=>{
   const b=ev.target.closest('[data-a],button'); if(!b) return;
+  if(b.dataset.ui){ verPts=!verPts; return repintar(); }
   if(b.dataset.a){
     if(ES_TELE) accion(b.dataset.a,b.dataset.v);
     else publicar('fiesta/cmd',{t:'dir',a:b.dataset.a,v:b.dataset.v});
