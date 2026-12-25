@@ -28,7 +28,8 @@ h1{font-family:Georgia,serif;color:#ffd86b;text-align:center}
 #escena{flex:1;min-width:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2.4vh;text-align:center}
 #qrc{width:15vw;align-self:flex-end;text-align:center;font-size:1.8vh}
 #qr{background:#fff;padding:7px;border-radius:8px;margin-bottom:5px}
-#qr img,#qr canvas{width:100%!important;height:auto!important;display:block}
+#qr2{background:#fff;padding:10px;border-radius:8px;width:min(300px,45vh);margin:auto}
+#qr img,#qr canvas,#qr2 img,#qr2 canvas{width:100%!important;height:auto!important;display:block}
 .cat{font-size:4vh;color:#b9b0ff}
 .preg{font-size:min(10vh,6vw);font-weight:900;line-height:1.15}
 .turno{font-size:6vh;color:#ffd86b;font-weight:800}
@@ -45,9 +46,9 @@ h1{font-family:Georgia,serif;color:#ffd86b;text-align:center}
 #barra{background:#00000055;border-radius:12px;padding:8px;font-size:14px}
 body.sin-mando #barra{display:none}
 #barra select{font:inherit;font-size:15px;padding:9px;border-radius:10px;border:0;max-width:100%}
-#part{position:fixed;inset:0;background:#000b;display:flex;align-items:center;justify-content:center;z-index:8;padding:3vh}
-#part>div{background:#231a5c;border-radius:16px;padding:20px;width:min(720px,100%);max-height:100%;overflow:auto;display:flex;flex-direction:column;gap:14px;text-align:center}
-#part input{font:inherit;font-size:18px;padding:12px;border-radius:10px;border:0;flex:1;min-width:0}
+.velo{position:fixed;inset:0;background:#000b;display:flex;align-items:center;justify-content:center;z-index:8;padding:3vh}
+.velo>div{background:#231a5c;border-radius:16px;padding:20px;width:min(720px,100%);max-height:100%;overflow:auto;display:flex;flex-direction:column;gap:14px;text-align:center}
+.velo input{font:inherit;font-size:18px;padding:12px;border-radius:10px;border:0;flex:1;min-width:0}
 
 /* ---------- celular ---------- */
 #cel{max-width:560px;margin:auto;padding:12px 12px 40px;display:flex;flex-direction:column;gap:12px}
@@ -72,6 +73,7 @@ body.sin-mando #barra{display:none}
 <div id="tele" hidden>
   <header>
     <h1>🎉 Fiesta 31 · Gamboa-Mape 🎉</h1>
+    <button id="ver-remoto">📱 Control remoto</button>
     <button id="ver-part">👥 Participantes</button>
     <button data-carga="peli">📁 Películas</button>
     <button data-carga="cancion">📁 Música</button>
@@ -81,7 +83,13 @@ body.sin-mando #barra{display:none}
   </header>
   <div id="medio"><div id="escena"></div><div id="qrc"><div id="qr"></div>📱 Escanea para jugar</div></div>
   <div id="barra"></div>
-  <div id="part" hidden><div>
+  <div id="remoto" class="velo" hidden><div>
+    <b>📱 Control remoto (solo para quien dirige)</b>
+    <div id="qr2"></div>
+    <span class="nota">Escanéalo con tu celular.</span>
+    <button id="cerrar-remoto" class="oro">Listo</button>
+  </div></div>
+  <div id="part" class="velo" hidden><div>
     <b>👥 Participantes</b>
     <form id="fp" class="fila"><input id="np" placeholder="Nombre (o varios separados por comas)" autocomplete="off"><button class="verde">Agregar</button></form>
     <div class="fila" id="lp"></div>
@@ -94,6 +102,12 @@ body.sin-mando #barra{display:none}
 
 <div id="cel" hidden>
   <h1>🎉 Fiesta 31 · Gamboa-Mape</h1>
+  <div id="control" hidden>
+    <div id="resumen"></div>
+    <div id="botones"></div>
+    <form id="fn2" class="fila" style="margin-top:14px"><input id="nn2" placeholder="Llegó alguien: su nombre" autocomplete="off"><button class="verde">Agregar</button></form>
+    <p class="nota" style="margin-top:14px"><a href="#cel" style="color:#ffd86b">✍️ Ir a escribir como jugador</a></p>
+  </div>
   <div id="yo"></div>
   <div id="juego">
     <div id="info"></div>
@@ -121,8 +135,10 @@ const texto=k=>{try{return localStorage.getItem(k);}catch{return null;}};
 let sala=new URLSearchParams(location.search).get('s');
 if(!/^[a-z0-9]{8,24}$/.test(sala||'')) sala=texto('gm-sala')||codigo(12);
 try{localStorage.setItem('gm-sala',sala);}catch{}
-const ES_TELE=location.hash==='#tele'||(location.hash!=='#cel'&&innerWidth>=800);
-history.replaceState(null,'','?s='+sala+(ES_TELE?'#tele':'#cel'));
+const ES_CONTROL=location.hash==='#control';
+const ES_TELE=!ES_CONTROL&&(location.hash==='#tele'||(location.hash!=='#cel'&&innerWidth>=800));
+history.replaceState(null,'','?s='+sala+(ES_TELE?'#tele':ES_CONTROL?'#control':'#cel'));
+addEventListener('hashchange',()=>location.reload());
 const RAIZ='juegos-gamboa-mape/'+sala+'/';
 
 const jugadores={};
@@ -277,7 +293,8 @@ function cuentaAtras(fase){ S.fase=fase; S.fin=Date.now()+5000; ultimoSeg=0; }
 const todosListos=()=>S.en.length&&S.en.every(id=>S.enviaron.includes(id));
 
 function accion(a,v){
-  if(a==='juego'&&JUEGOS[v]){ S.juego=v; S.cat=0; nuevaPregunta(); if(v==='cinco'&&!jugadores[S.turno]) siguienteTurno(); }
+  if(a==='nuevo') agregar(v);
+  else if(a==='juego'&&JUEGOS[v]){ S.juego=v; S.cat=0; nuevaPregunta(); if(v==='cinco'&&!jugadores[S.turno]) siguienteTurno(); }
   else if(S.juego==='menu') return;
   else if(a==='mas'&&S.juego==='peli'&&S.fase==='ver'&&S.img<S.nimg-1) S.img++;
   else if(a==='tocar'&&S.juego==='cancion'&&[5,10,15].includes(Number(v))) tocar(Number(v));
@@ -381,11 +398,29 @@ function llegaEstado(s){
   if(s.ronda!==ronda){ ronda=s.ronda; trazos=[]; enviando=0; corrigiendo=false; redibujar(); $('aviso').textContent=''; }
   if(enviando&&s.enviaron.includes(yo)){ enviando=0; corrigiendo=false; $('aviso').textContent=''; }
   // quien ya había entrado otro día vuelve a anotarse solo, una vez
-  if(!saludado&&recibido&&jugadores[yo]){ saludado=true; if(!s.en.includes(yo)) entrar(yo); }
+  if(!ES_CONTROL&&!saludado&&recibido&&jugadores[yo]){ saludado=true; if(!s.en.includes(yo)) entrar(yo); }
   pintarCel();
 }
 
+function pintarMando(){
+  const viva=est&&Date.now()-recibido<25000;
+  let r='<div class="caja">📺 Esperando la tele…<br><span class="nota">Abre el juego en el computador y déjalo a la vista.</span></div>', h='';
+  if(viva){
+    const cat=(est.cats||[])[est.cat]||'';
+    r=est.juego==='menu'?'<div class="caja">🎉 Elige un juego</div>':
+      `<div class="caja"><div class="cat">${JUEGOS[est.juego]} · ${esc(cat)}</div>`+
+      (esMedia(est.juego)?`<div class="preg">${est.ganador?'🎉 Adivinó '+esc(nombre(est.ganador)):est.fase==='resp'?'Respuesta en la tele':'Vale '+valor(est)}</div>`:
+       `<div class="preg">${esc(est.preg)}</div>`+(est.juego==='cinco'?`<div class="nota">${est.turno?'Turno de '+esc(nombre(est.turno)):''}${est.fase==='corre'?' · ⏱ '+est.seg:''}</div>`:
+       `<div class="nota">${est.enviaron.length} de ${est.en.length} enviaron</div>`))+'</div>';
+    h=htmlMando(est);
+  }
+  if($('resumen').innerHTML!==r) $('resumen').innerHTML=r;
+  if(ultimoMando!==h){ ultimoMando=h; $('botones').innerHTML=h; }   // no cierra la lista mientras no cambie
+}
+let ultimoMando='';
+
 function pintarCel(){
+  if(ES_CONTROL) return pintarMando();
   const soy=yo&&jugadores[yo];
   // identidad (no se redibuja mientras escriben el nombre)
   const firma=soy?'s'+yo+nombre(yo):'n'+listaJ().map(j=>j.id+j.nombre).join();
@@ -445,6 +480,8 @@ document.addEventListener('click',ev=>{
   if(b.dataset.carga) $('f-'+b.dataset.carga).click();
   else if(b.id==='sonido'){ audio=audio||new AudioContext(); audio.resume(); pitar(880,.2); b.textContent='🔊 Sonido listo'; }
   else if(b.id==='ver-mando') document.body.classList.toggle('sin-mando');
+  else if(b.id==='ver-remoto') $('remoto').hidden=false;
+  else if(b.id==='cerrar-remoto') $('remoto').hidden=true;
   else if(b.id==='ver-part'){ $('part').hidden=false; pintarPart(); $('np').focus(); }
   else if(b.id==='cerrar-part') $('part').hidden=true;
   else if(b.dataset.fuera) quitarJugador(b.dataset.fuera);
@@ -461,11 +498,20 @@ function pintarPart(){
 }
 $('fp').addEventListener('submit',ev=>{
   ev.preventDefault();
-  $('np').value.split(',').map(n=>n.trim().replace(/\s+/g,' ').slice(0,30)).filter(Boolean).forEach((n,i)=>{
+  agregar($('np').value);
+  $('np').value=''; $('np').focus(); pintarPart(); pintarTele();
+});
+function agregar(texto){
+  String(texto||'').split(',').map(n=>n.trim().replace(/\s+/g,' ').slice(0,30)).filter(Boolean).forEach((n,i)=>{
     if(listaJ().some(j=>String(j.nombre).toLowerCase()===n.toLowerCase())) return;
     const id=codigo(10); jugadores[id]={nombre:n,t:Date.now()+i}; publicar('jugadores/'+id,jugadores[id],true);
   });
-  $('np').value=''; $('np').focus(); pintarPart(); pintarTele();
+}
+$('fn2').addEventListener('submit',ev=>{
+  ev.preventDefault();
+  if(!$('nn2').value.trim()) return;
+  publicar('fiesta/cmd',{t:'dir',a:'nuevo',v:$('nn2').value});
+  $('nn2').value='';
 });
 function quitarJugador(id){
   delete jugadores[id]; publicar('jugadores/'+id,null,true);
@@ -487,6 +533,7 @@ if(ES_TELE){
       cambio();
     }else if(r!==ultimoSeg){ ultimoSeg=r; pitar(520,.1); pintarTele(); difundir(); }
   },100);
+  new QRCode($('qr2'),{text:location.origin+location.pathname+'?s='+sala+'#control',width:320,height:320,correctLevel:QRCode.CorrectLevel.M});
   setInterval(difundir,8000);
   for(const t of ['peli','cancion']) $('f-'+t).addEventListener('change',ev=>{ cargar(t,ev.target.files).then(()=>ev.target.value=''); });
   Promise.all(['peli','cancion'].map(t=>almacen('readonly',o=>o.get(t)).then(l=>{ if(l) biblio[t]=l; }).catch(()=>{})))
@@ -495,6 +542,7 @@ if(ES_TELE){
   pintarTele();
 }else{
   $('cel').hidden=false;
+  if(ES_CONTROL){ $('control').hidden=false; $('yo').hidden=$('juego').hidden=true; }
   setInterval(pintarCel,5000);
   navigator.wakeLock?.request('screen').catch(()=>{});
   document.addEventListener('visibilitychange',()=>{ if(!document.hidden) navigator.wakeLock?.request('screen').catch(()=>{}); });
