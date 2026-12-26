@@ -66,6 +66,13 @@ h1{font-family:Georgia,serif;color:#ffd86b;text-align:center}
 .reglas{max-width:min(1000px,100%);font-size:min(4vh,2.6vw);line-height:1.5;background:#ffffff14;border-radius:20px;padding:2.5vh 2.5vw}
 .nombrote{font-size:min(20vh,11vw);font-weight:900;color:#ffd257;line-height:1.1}
 .emojis .ico{width:1.15em;height:1.15em;vertical-align:-.18em;margin:0 .06em}
+.cara{width:1.35em;height:1.35em;border-radius:50%;object-fit:cover;vertical-align:-.35em;margin-right:.3em;border:2px solid #fff8}
+.cara.gigante{width:24vh;height:24vh;margin:0;border-width:4px}
+#nuevo{display:flex;flex-direction:column;gap:10px;align-items:stretch}#nuevo[hidden]{display:none}
+#nuevo input{font:inherit;font-size:18px;padding:12px;border-radius:10px;border:0;width:100%}
+#freg{display:flex;flex-direction:column;gap:10px}
+.boton{display:inline-block;background:#ffffff22;border-radius:12px;padding:12px;text-align:center;cursor:pointer;font-weight:700}
+#reg-v{width:110px;height:110px;align-self:center;margin:0}#reg-v[hidden]{display:none}
 .empezar{font-size:3.6vh;padding:1.6vh 3vw}
 .castigo{font-size:4.4vh;font-weight:900;background:#c02a4c;border-radius:99px;padding:.8vh 3vw}
 #barra{background:#00000055;border-radius:12px;padding:8px;font-size:14px}
@@ -144,6 +151,16 @@ body.sin-mando #barra{display:none}
     <p class="nota" style="margin-top:14px"><a href="#cel" style="color:#ffd86b">✍️ Ir a escribir como jugador</a></p>
   </div>
   <div id="yo"></div>
+  <div id="nuevo" class="caja" hidden>
+    <b>¿No estás en la lista? Anótate aquí</b>
+    <form id="freg">
+      <input id="reg-n" placeholder="Escribe tu nombre" maxlength="30" autocomplete="off">
+      <label class="boton">📸 Tomar selfie (opcional)<input type="file" id="reg-f" accept="image/*" capture="user" hidden></label>
+      <img id="reg-v" class="cara" alt="" hidden>
+      <button class="verde grande">✅ Entrar</button>
+    </form>
+    <span class="nota">La foto solo se guarda en el computador de la tele.</span>
+  </div>
   <div id="juego">
     <div id="info"></div>
     <div id="pizarra" hidden>
@@ -159,7 +176,7 @@ body.sin-mando #barra{display:none}
 <script src="preguntas.js?v=8"></script>
 <script src="banco2.js?v=10"></script>
 <script src="emo.js?v=10"></script>
-<script src="juegos.js?v=10"></script>
+<script src="juegos.js?v=11"></script>
 <script src="reglas.js?v=8"></script>
 <script>
 const $=id=>document.getElementById(id);
@@ -183,6 +200,8 @@ const RAIZ='juegos-gamboa-mape/'+sala+'/';
 const jugadores={};
 const listaJ=()=>Object.entries(jugadores).map(([id,d])=>({id,...d})).sort((a,b)=>(a.t||0)-(b.t||0));
 const nombre=id=>jugadores[id]?.nombre||'?';
+let fotos={}, llavePub=null;   // las fotos existen solo en el computador de la tele
+const cara=(id,cls='')=>fotos[id]?`<img class="cara ${cls}" src="${fotos[id]}" alt="">`:'';
 const puntos={};
 const total=id=>Object.values(puntos).filter(p=>p.jugador===id).reduce((n,p)=>n+(Math.trunc(Number(p.pts))||0),0);
 const ranking=()=>listaJ().map(j=>({...j,total:total(j.id)})).sort((a,b)=>b.total-a.total);
@@ -201,14 +220,15 @@ if(!ES_TELE&&!ES_CONTROL) setInterval(()=>{ if(red.connected&&!document.hidden) 
 const publicar=(t,d,retain)=>red.publish(RAIZ+t,d===null?'':JSON.stringify(d),{qos:1,retain:!!retain});
 red.on('connect',()=>{
   $('red').style.display='none';
-  red.subscribe([RAIZ+'jugadores/+',RAIZ+'puntos/+',RAIZ+'fiesta/'+(ES_TELE?'cmd':'estado'),...(ES_TELE||ES_CONTROL?[]:[RAIZ+'fiesta/hora/'+aparato])],{qos:1});
+  red.subscribe([RAIZ+'jugadores/+',RAIZ+'puntos/+',RAIZ+'fiesta/'+(ES_TELE?'cmd':'estado'),...(ES_TELE||ES_CONTROL?[]:[RAIZ+'fiesta/hora/'+aparato,RAIZ+'fiesta/llave'])],{qos:1});
 });
 red.on('offline',()=>$('red').style.display='block');
 red.on('message',(t,m)=>{
   const p=t.slice(RAIZ.length);
   let d=null;
   if(m.length){ try{d=JSON.parse(m.toString());}catch{return;} if(!d||typeof d!=='object') return; }
-  if(p.startsWith('jugadores/')){
+  if(p==='fiesta/llave'){ if(!ES_TELE) llavePub=d; }
+  else if(p.startsWith('jugadores/')){
     const id=p.slice(10);
     if(!/^[a-z0-9]+$/.test(id)) return;
     if(d) jugadores[id]=d; else delete jugadores[id];
@@ -308,10 +328,10 @@ function tocaronTimbre(d){
   },1000);
 }
 const avisoTimbre=()=>{
-  if(S.ganador) return `<div class="fallo bien">✅ ¡Acertaste, ${esc(nombre(S.ganador))}! +${valor(S)}</div>`;
+  if(S.ganador) return `<div class="fallo bien">${cara(S.ganador)}✅ ¡Acertaste, ${esc(nombre(S.ganador))}! +${valor(S)}</div>`;
   if(S.fase==='resp'||!S.timbre.length) return '';
   const [uno,...resto]=S.timbre;
-  return `<div class="timbre">🔔 Primero: ${esc(nombre(uno))}</div>`+(resto.length?`<div class="chapa">Luego: ${resto.slice(0,3).map(id=>`${esc(nombre(id))} (+${(S.dif[id]||0).toFixed(2)} s)`).join(' · ')}</div>`:'');
+  return `<div class="timbre">🔔 Primero: ${cara(uno)}${esc(nombre(uno))}</div>`+(resto.length?`<div class="chapa">Luego: ${resto.slice(0,3).map(id=>`${esc(nombre(id))} (+${(S.dif[id]||0).toFixed(2)} s)`).join(' · ')}</div>`:'');
 };
 const mandoTimbre=(s,b)=>`<h3>¿Quién adivinó? (+${valor(s)})</h3><div class="fila">`+(listaJ().filter(j=>!(s.juego==='canta'&&j.id===s.turno)).map(j=>b('gana',j.id,(s.timbre.includes(j.id)?'🔔'+(s.timbre.indexOf(j.id)+1)+' ':'')+esc(j.nombre),s.ganador===j.id||s.timbre[0]===j.id?'activo':'')).join('')||'<span class="nota">Aún no hay participantes</span>')+'</div>'+
   (s.timbre.length&&!s.ganador?'<div class="fila">'+b('otra','','🔔 Reiniciar timbre')+'</div>':'');
@@ -476,6 +496,7 @@ function accion(a,v){
 
 function recibir(d){
   if(d.t==='dir') return accion(d.a,d.v);
+  if(d.t==='registro') return registrar(d);
   if(d.t==='entrar'){
     const id=d.id;
     if(!jugadores[id]) return;
@@ -507,7 +528,7 @@ function pintarTele(){
   const e=$('escena');
   let h='';
   if(S.juego==='menu'){
-    h=`<div class="preg">¡Vamos a jugar!</div><div class="fila">${listaJ().map(j=>`<span class="chapa ya">${esc(j.nombre)}</span>`).join('')||'<span class="chapa">Empiecen con 👥 Participantes</span>'}</div><div class="fila">${Object.entries(JUEGOS).map(([k,t])=>`<button class="oro" style="font-size:3.4vh" data-a="juego" data-v="${k}">${t}</button>`).join('')}</div>`;
+    h=`<div class="preg">¡Vamos a jugar!</div><div class="fila">${listaJ().map(j=>`<span class="chapa ya">${cara(j.id)}${esc(j.nombre)}</span>`).join('')||'<span class="chapa">Escaneen el código y anótense con su celular</span>'}</div><div class="fila">${Object.entries(JUEGOS).map(([k,t])=>`<button class="oro" style="font-size:3.4vh" data-a="juego" data-v="${k}">${t}</button>`).join('')}</div>`;
   }else if(X[S.juego]){
     h=X[S.juego].tele();
   }else if(esMedia(S.juego)){
@@ -529,9 +550,9 @@ function pintarTele(){
     const cat=cats()[S.cat];
     h=`<div class="cat">${S.juego==='cinco'?'Regla de los 5 segundos':'No repetir es la clave'} · ${esc(cat)}</div>`;
     if(S.juego==='cinco'){
-      if(S.fase==='listo') h+=S.turno?`<div class="turno">Turno de</div><div class="nombrote">${esc(nombre(S.turno))}</div>`:'<div class="preg">Agreguen los participantes</div>';
+      if(S.fase==='listo') h+=S.turno?`<div class="turno">Turno de</div>${cara(S.turno,'gigante')}<div class="nombrote">${esc(nombre(S.turno))}</div>`:'<div class="preg">Agreguen los participantes</div>';
       else{
-        h+=`<div class="turno">${esc(nombre(S.turno))}</div><div class="preg">Nombra ${esc(S.preg)}</div>`;
+        h+=`<div class="turno">${cara(S.turno)}${esc(nombre(S.turno))}</div><div class="preg">Nombra ${esc(S.preg)}</div>`;
         h+=S.fase==='corre'?`<div class="reloj">${resta()}</div>`:'<div class="turno">⏰ ¡Tiempo!</div>';
       }
     }else if(S.fase==='escribe'){
@@ -547,7 +568,7 @@ function pintarTele(){
   }
   if(S.intro&&S.juego!=='menu') h=`<div class="preg">${JUEGOS[S.juego]}</div><div class="reglas">${esc(window.REGLAS?.[S.juego]||'')}</div><button class="oro empezar" data-a="jugar">▶ Empezar a jugar</button>`;
   if(S.tabla) h='<div class="turno">🏆 Tabla de puntuación</div><div class="tabla">'+
-    ranking().map((j,i)=>`<div><span>${j.total>0&&i<3?['🥇','🥈','🥉'][i]:'▫️'} ${esc(j.nombre)}</span><b>${j.total}</b></div>`).join('')+'</div>';
+    ranking().map((j,i)=>`<div><span>${j.total>0&&i<3?['🥇','🥈','🥉'][i]:'▫️'} ${cara(j.id)}${esc(j.nombre)}</span><b>${j.total}</b></div>`).join('')+'</div>';
   e.classList.toggle('muchos',listaJ().length>12);
   e.innerHTML=h;
   $('qrc').hidden=esMedia(S.juego)||S.juego==='cinco'||S.juego==='bomba';
@@ -582,7 +603,7 @@ function entrar(id){
 function llegaEstado(s){
   if(Date.now()-s.hora>60000&&!est) s.vieja=true;
   est=s; recibido=s.vieja?0:Date.now();
-  if(entrando&&s.saludo?.aparato===aparato){ yo=s.saludo.id; entrando=''; try{localStorage.setItem('gm-yo',yo);}catch{} $('aviso').textContent=''; }
+  if(entrando&&s.saludo?.aparato===aparato&&(s.saludo.n===pedido||s.saludo.id===entrando)){ yo=s.saludo.id; entrando=''; miFoto=''; $('reg-n').value=''; $('reg-v').hidden=true; try{localStorage.setItem('gm-yo',yo);}catch{} $('aviso').textContent=''; }
   if(s.ronda!==ronda){ ronda=s.ronda; trazos=[]; enviando=0; corrigiendo=false; redibujar(); $('aviso').textContent=''; }
   if(enviando&&s.enviaron.includes(yo)){ enviando=0; corrigiendo=false; $('aviso').textContent=''; }
   // quien ya había entrado otro día vuelve a anotarse solo, una vez
@@ -615,9 +636,10 @@ function pintarCel(){
   const firma=soy?'s'+yo+nombre(yo):'n'+listaJ().map(j=>j.id+j.nombre).join();
   if(firma!==ultimaFirma){
     ultimaFirma=firma;
-    $('yo').innerHTML=soy?`<p class="nota">Juegas como <b>${esc(nombre(yo))}</b> · <button id="soyotro">cambiar</button></p>`:
-      `<div class="caja"><b>¿Quién eres?</b><div class="fila">${listaJ().map(j=>`<button class="grande" data-soy="${esc(j.id)}">${esc(j.nombre)}</button>`).join('')||'<span class="nota">Primero agreguen los participantes en la tele.</span>'}</div></div>`;
+    $('yo').innerHTML=soy?`<p class="nota">Juegas como <b>${esc(nombre(yo))}</b> · <button id="soyotro">cambiar</button> <label class="boton">📸 mi selfie<input type="file" id="mi-foto" accept="image/*" capture="user" hidden></label></p>`:
+      `<div class="caja"><b>¿Quién eres?</b><div class="fila">${listaJ().map(j=>`<button class="grande" data-soy="${esc(j.id)}">${esc(j.nombre)}</button>`).join('')||'<span class="nota">Todavía no hay nadie: sé el primero.</span>'}</div></div>`;
   }
+  $('nuevo').hidden=!!soy;
   const hayTele=est&&Date.now()-recibido<25000;
   let h='', pizarra=false;
   if(!hayTele) h='<div class="caja">📺 Esperando la tele…<br><span class="nota">Abre el juego en el computador y déjalo a la vista.</span></div>';
@@ -692,6 +714,7 @@ document.addEventListener('click',ev=>{
     if(!confirm('¿Borrar TODOS los participantes y puntos? No se puede recuperar.')) return;
     for(const id of Object.keys(puntos)){ delete puntos[id]; publicar('puntos/'+id,null,true); }
     for(const id of Object.keys(jugadores)){ delete jugadores[id]; publicar('jugadores/'+id,null,true); }
+    fotos={}; guardarFotos();
     Object.assign(S,{en:[],turno:'',coronas:{},juego:'menu',tabla:false}); parar(); pintarPart(); cambio();
   }
   else if(b.dataset.fuera) quitarJugador(b.dataset.fuera);
@@ -704,7 +727,7 @@ document.addEventListener('click',ev=>{
   else if(b.id==='corregir'){ corrigiendo=true; pintarCel(); }
 });
 function pintarPart(){
-  $('lp').innerHTML=listaJ().map(j=>`<button data-fuera="${esc(j.id)}">${esc(j.nombre)} ✕</button>`).join('')||'<span class="nota">Todavía no hay nadie.</span>';
+  $('lp').innerHTML=listaJ().map(j=>`<button data-fuera="${esc(j.id)}">${cara(j.id)}${esc(j.nombre)} ✕</button>`).join('')||'<span class="nota">Todavía no hay nadie.</span>';
 }
 $('fp').addEventListener('submit',ev=>{
   ev.preventDefault();
@@ -723,7 +746,80 @@ $('fn2').addEventListener('submit',ev=>{
   publicar('fiesta/cmd',{t:'dir',a:'nuevo',v:$('nn2').value});
   $('nn2').value='';
 });
+/* ---------- selfies: viajan cifradas y solo el computador de la tele puede abrirlas ---------- */
+const RSA={name:'RSA-OAEP',hash:'SHA-256'};
+const aB64=b=>btoa(String.fromCharCode(...new Uint8Array(b))), deB64=t=>Uint8Array.from(atob(t),x=>x.charCodeAt(0));
+async function prepararLlave(){
+  let j=leer('gm-llave');
+  if(!j){
+    const k=await crypto.subtle.generateKey({...RSA,modulusLength:2048,publicExponent:new Uint8Array([1,0,1])},true,['encrypt','decrypt']);
+    j={pub:await crypto.subtle.exportKey('jwk',k.publicKey),priv:await crypto.subtle.exportKey('jwk',k.privateKey)};
+    poner('gm-llave',j);
+  }
+  publicar('fiesta/llave',j.pub,true);
+}
+async function cifrarFoto(foto){
+  if(!foto||!llavePub) return null;
+  const pub=await crypto.subtle.importKey('jwk',llavePub,RSA,false,['encrypt']);
+  const aes=await crypto.subtle.generateKey({name:'AES-GCM',length:256},true,['encrypt']), iv=crypto.getRandomValues(new Uint8Array(12));
+  return {k:aB64(await crypto.subtle.encrypt(RSA,pub,await crypto.subtle.exportKey('raw',aes))), iv:aB64(iv),
+    d:aB64(await crypto.subtle.encrypt({name:'AES-GCM',iv},aes,new TextEncoder().encode(foto)))};
+}
+async function abrirFoto(f){
+  try{
+    const priv=await crypto.subtle.importKey('jwk',leer('gm-llave').priv,RSA,false,['decrypt']);
+    const aes=await crypto.subtle.importKey('raw',await crypto.subtle.decrypt(RSA,priv,deB64(f.k)),'AES-GCM',false,['decrypt']);
+    const t=new TextDecoder().decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:deB64(f.iv)},aes,deB64(f.d)));
+    return t.length<60000&&/^data:image\/jpeg;base64,[A-Za-z0-9+\/=]+$/.test(t)?t:'';
+  }catch{ return ''; }
+}
+function guardarFotos(){ poner('gm-fotos-'+sala,fotos); }
+async function registrar(d){
+  let id=jugadores[d.id]?d.id:'';
+  if(!id){
+    const n=String(d.nombre||'').trim().replace(/\s+/g,' ').replace(/,/g,' ').slice(0,30);
+    if(!n) return;
+    agregar(n);
+    id=listaJ().find(j=>String(j.nombre).toLowerCase()===n.toLowerCase())?.id;
+    if(!id) return;
+  }
+  const foto=d.foto?await abrirFoto(d.foto):'';
+  if(foto){ fotos[id]=foto; guardarFotos(); }
+  if(!S.en.includes(id)) S.en.push(id);
+  S.saludo={aparato:d.aparato,id,n:d.n};
+  if(!$('part').hidden) pintarPart();
+  pitar(880,.15); cambio();
+}
+/* la foto se recorta en cuadrado y se achica en el mismo celular */
+async function miniatura(archivo){
+  const img=await createImageBitmap(archivo), l=Math.min(img.width,img.height), c=document.createElement('canvas');
+  c.width=c.height=160;
+  c.getContext('2d').drawImage(img,(img.width-l)/2,(img.height-l)/2,l,l,0,0,160,160);
+  return c.toDataURL('image/jpeg',.75);
+}
+let miFoto='', pedido=0;
+async function enviarRegistro(datos,foto){
+  entrando=datos.id||'nuevo'; pedido=Date.now(); $('aviso').textContent='Entrando…';
+  publicar('fiesta/cmd',{t:'registro',aparato,n:pedido,...datos,foto:await cifrarFoto(foto)});
+}
+$('freg').addEventListener('submit',ev=>{
+  ev.preventDefault();
+  const n=$('reg-n').value.trim();
+  if(!n){ $('reg-n').focus(); return; }
+  enviarRegistro({nombre:n},miFoto);
+});
+document.addEventListener('change',async ev=>{
+  const t=ev.target;
+  if(t.id!=='reg-f'&&t.id!=='mi-foto') return;
+  const a=t.files[0]; if(!a) return;
+  try{ const f=await miniatura(a);
+    if(t.id==='reg-f'){ miFoto=f; $('reg-v').src=f; $('reg-v').hidden=false; }
+    else enviarRegistro({id:yo},f);
+  }catch{ $('aviso').textContent='No pude abrir esa foto. Intenta otra vez.'; }
+  t.value='';
+});
 function quitarJugador(id){
+  delete fotos[id]; guardarFotos();
   delete jugadores[id]; publicar('jugadores/'+id,null,true);
   S.en=S.en.filter(x=>x!==id); S.enviaron=S.enviaron.filter(x=>x!==id); delete dibujos[id];
   if(S.turno===id) siguienteTurno();
@@ -760,7 +856,7 @@ if(ES_TELE){
   for(const t of ['peli','cancion','imagen']) $('f-'+t).addEventListener('change',ev=>{ cargar(t,ev.target.files).then(()=>ev.target.value=''); });
   Promise.all(['peli','cancion','imagen'].map(t=>almacen('readonly',o=>o.get(t)).then(l=>{ if(l) biblio[t]=l; }).catch(()=>{})))
     .then(()=>{ if(S.juego!=='menu') nuevaPregunta(); cambio(); });
-  red.on('connect',()=>setTimeout(()=>{ pintarTele(); difundir(); },700));
+  red.on('connect',()=>setTimeout(()=>{ fotos=leer('gm-fotos-'+sala)||{}; prepararLlave(); pintarTele(); difundir(); },700));
   pintarTele();
 }else{
   $('cel').hidden=false;

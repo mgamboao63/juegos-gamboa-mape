@@ -155,7 +155,7 @@ J.tabu={t:'🚫 Tabú',
   fin(){ S.fase='fin'; S.cartas={}; pitar(220,.9); },
   recibir(d){ if(d.t==='tabu'&&d.id===S.turno&&d.ronda===S.ronda) return this.accion(['bien','mal','paso'].includes(d.v)?d.v:'paso'); return false; },
   tele(){
-    let h=titulo(this.t)+sub('Describe: '+esc(nombre(S.turno)));
+    let h=titulo(this.t)+sub('Describe: '+cara(S.turno)+esc(nombre(S.turno)));
     if(S.fase==='listo') return h+grande('Tu palabra sale en tu celular')+sub('Tienes 60 segundos');
     if(S.fase==='corre') return h+cuenta()+grande('Aciertos: '+S.aciertos);
     return h+grande('⏰ ¡Tiempo!')+sub(S.aciertos+' aciertos');
@@ -194,7 +194,7 @@ J.mimica={t:'🎭 Mímica o dibujo',
     S.dibujo=d.img; pintarTele(); return false;   // el dibujo no viaja de vuelta a los celulares
   },
   tele(){
-    let h=titulo(this.t,catActual('mimica'))+sub('Turno de '+esc(nombre(S.turno)));
+    let h=titulo(this.t,catActual('mimica'))+sub('Turno de '+cara(S.turno)+esc(nombre(S.turno)));
     if(S.fase==='listo') return h+grande('El reto sale en tu celular 🤫');
     if(S.dib&&S.dibujo) h+=`<img class="foto lienzo-tv" src="${S.dibujo}" alt="">`;
     if(S.fase==='corre') return h+(S.dib&&S.dibujo?sub('⏱ '+resta()):cuenta());
@@ -237,8 +237,8 @@ J.bomba={t:'💣 La bomba',
   tele(){
     let h=titulo(this.t);
     if(S.fase==='listo') return h+grande('💣 Digan una palabra con la sílaba…')+sub(REGLAS[S.regla||0]+' · pasen antes de que explote')+(S.turno?sub('Empieza '+esc(nombre(S.turno))):'');
-    if(S.fase==='corre') return h+`<div class="silaba">${esc(S.texto)}</div>`+sub(REGLAS[S.regla||0])+grande('💣 '+esc(nombre(S.turno)));
-    return h+'<div class="reloj">💥</div>'+grande('¡Le explotó a '+esc(nombre(S.turno))+'!')+(S.castigado?'<div class="castigo">−1 punto</div>':'');
+    if(S.fase==='corre') return h+`<div class="silaba">${esc(S.texto)}</div>`+sub(REGLAS[S.regla||0])+grande('💣 '+cara(S.turno)+esc(nombre(S.turno)));
+    return h+'<div class="reloj">💥</div>'+grande(cara(S.turno)+'¡Le explotó a '+esc(nombre(S.turno))+'!')+(S.castigado?'<div class="castigo">−1 punto</div>':'');
   },
   mando(s,b){
     let h=botonesTurno(s,b)+(s.fase==='corre'?'':'<div class="fila">'+REGLAS.map((t,i)=>b('regla',i,t,(s.regla||0)===i?'activo':'')).join('')+'</div>')+'<div class="fila">';
@@ -277,7 +277,7 @@ J.verdades={t:'🤥 Dos verdades y una mentira',
     if(S.fase==='voto'&&S.marcada&&S.votaron.length&&!faltan.length) this.accion('mentira',S.secreto);
   },
   tele(){
-    let h=titulo(this.t)+sub('Turno de '+esc(nombre(S.turno)));
+    let h=titulo(this.t)+sub('Turno de '+cara(S.turno)+esc(nombre(S.turno)));
     if(S.fase==='listo') return h+grande('Tema: '+esc(S.texto))+sub('Di 3 frases: 2 verdades y 1 mentira');
     if(S.fase==='prepara') return h+grande('Piensa tus 3 frases: '+esc(S.texto))+cuenta();
     if(S.fase==='corre') return h+grande('¡Háganle preguntas!')+cuenta();
@@ -333,7 +333,7 @@ J.canta={t:'🎤 Canta el reto', banco:'canciones',
   sig(){ turnoSiguiente(); },
   fin(){ S.fase='resp'; sonar('mal'); },
   tele(){
-    let h=titulo(this.t)+sub('Canta: '+esc(nombre(S.turno)))+grande(esc(S.texto));
+    let h=titulo(this.t)+sub('Canta: '+cara(S.turno)+esc(nombre(S.turno)))+grande(esc(S.texto));
     if(S.fase==='listo') return h+sub('La canción sale en tu celular 🤫');
     if(S.fase==='ver'&&S.fin) h+=cuenta();
     if(S.fase==='resp') h+=sub('🎵 '+esc(S.secreto));
