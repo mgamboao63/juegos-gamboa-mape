@@ -174,10 +174,10 @@ body.sin-mando #barra{display:none}
 <script src="https://cdn.jsdelivr.net/npm/mqtt@5.10.1/dist/mqtt.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
 <script src="preguntas.js?v=8"></script>
-<script src="banco2.js?v=10"></script>
+<script src="banco2.js?v=12"></script>
 <script src="emo.js?v=10"></script>
-<script src="juegos.js?v=11"></script>
-<script src="reglas.js?v=8"></script>
+<script src="juegos.js?v=12"></script>
+<script src="reglas.js?v=12"></script>
 <script>
 const $=id=>document.getElementById(id);
 const esc=t=>String(t).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
@@ -289,7 +289,7 @@ function htmlMando(s){
 
 /* ================= TELE: aquí vive el juego ================= */
 const S=Object.assign({juego:'menu',cat:0,preg:'',turno:'',en:[],usadas:{}},leer('gm-fiesta-'+sala)||{});
-Object.assign(S,{intro:false,dif:{},timbre:[],fuera:[],tally:null,pista:'',conPista:false,regla:0,coronas:{},num:1,votos:{},votaron:[],cartas:{},resultado:null,texto:'',opciones:[],orden:[],impostores:[],secreto:'',dibujo:'',tabla:false,fase:'listo',enviaron:[],rep:[],sumado:false,castigo:false,ronda:Date.now(),fin:0,item:'',img:0,nimg:0,dur:0,ganador:'',quien:'',veredicto:''});
+Object.assign(S,{real:'',intro:false,dif:{},timbre:[],fuera:[],tally:null,pista:'',conPista:false,regla:0,coronas:{},num:1,votos:{},votaron:[],cartas:{},resultado:null,texto:'',opciones:[],orden:[],impostores:[],secreto:'',dibujo:'',tabla:false,fase:'listo',enviaron:[],rep:[],sumado:false,castigo:false,ronda:Date.now(),fin:0,item:'',img:0,nimg:0,dur:0,ganador:'',quien:'',veredicto:''});
 let dibujos={}, audio=null, ultimoSeg=0;
 
 function pitar(f,d){
@@ -308,7 +308,7 @@ function narrar(juego){
 }
 function sonar(n){ for(const [f,d,t] of SONIDOS[n]||[]) setTimeout(()=>pitar(f,d),t); }
 /* ---------- timbre: el primero en tocar responde ---------- */
-const conTimbre=j=>esMedia(j)||j==='emojis'||j==='canta';
+const conTimbre=j=>esMedia(j)||j==='emojis'||j==='canta'||j==='paises';
 let marcas={}, espera=0, desde=0;   // hora (de la tele) en que cada uno tocó
 function limpiarTimbre(){ clearTimeout(espera); espera=0; marcas={}; desde=Date.now(); S.timbre=[]; S.dif={}; }
 function tocaronTimbre(d){
@@ -360,7 +360,23 @@ function cambio(){ poner('gm-fiesta-'+sala,{juego:S.juego,cat:S.cat,preg:S.preg,
 
 /* ---------- películas y canciones: se leen del disco, nunca se envían ---------- */
 const biblio={peli:[],cancion:[],imagen:[]};
-const cats=()=>S.juego==='menu'?[]:X[S.juego]?Object.keys(P[X[S.juego].banco||S.juego]):esMedia(S.juego)?[...new Set(biblio[S.juego].map(f=>f.cat))]:Object.keys(P[S.juego]);
+const TODAS='🔀 Todas mezcladas';
+const cats=()=>{
+  if(S.juego==='menu') return [];
+  const l=X[S.juego]?Object.keys(P[X[S.juego].banco||S.juego]):esMedia(S.juego)?[...new Set(biblio[S.juego].map(f=>f.cat))]:Object.keys(P[S.juego]);
+  return l.length>1?[TODAS,...l]:l;
+};
+/* de qué categoría sale lo siguiente: la escogida, o al azar según lo que quede sin usar */
+function catReal(id){
+  const c=Object.keys(P[id]);
+  if(c.length<2) return c[0];
+  if(S.cat>0&&c[S.cat-1]) return c[S.cat-1];
+  S.cat=0;
+  let pesos=c.map(k=>P[id][k].filter(q=>!(S.usadas[id+k]||[]).includes(q)).length);
+  if(!pesos.some(n=>n)) pesos=c.map(k=>P[id][k].length);
+  let r=Math.random()*pesos.reduce((a,b)=>a+b,0);
+  return c[pesos.findIndex(n=>(r-=n)<0)];
+}
 const ficha=()=>biblio[S.juego]?.find(f=>f.id===S.item);
 const musica=new Audio();
 let cortar=0, urlImg='', urlDe='';
@@ -422,16 +438,17 @@ function nuevaPregunta(){
     return X[S.juego].nueva();
   }
   if(esMedia(S.juego)){
-    const c=cats(), cat=c[S.cat]||c[S.cat=0], clave=S.juego+cat, todas=biblio[S.juego].filter(f=>f.cat===cat);
+    const c=cats(), cat=c[S.cat]||c[S.cat=0], clave=S.juego, todas=biblio[S.juego].filter(f=>cat===TODAS||f.cat===cat);
     let usadas=S.usadas[clave]||[], libres=todas.filter(f=>!usadas.includes(f.id));
-    if(!libres.length){ usadas=[]; libres=todas.filter(f=>f.id!==S.item); if(!libres.length) libres=todas; }
+    if(!libres.length){ usadas=usadas.filter(id=>!todas.some(f=>f.id===id)); libres=todas.filter(f=>f.id!==S.item); if(!libres.length) libres=todas; }
     const f=libres[Math.floor(Math.random()*libres.length)];
     if(f) S.usadas[clave]=[...usadas,f.id];
     Object.assign(S,{timbre:[],fuera:[],item:f?f.id:'',img:0,nimg:S.juego==='imagen'?7:f?f.archivos.length:0,dur:0,ganador:'',quien:'',veredicto:'',fase:'ver',castigo:false,ronda:Date.now(),fin:0});
     return;
   }
   S.votos={}; S.votaron=[]; S.tally=null;
-  const c=cats(), cat=c[S.cat]||c[S.cat=0], clave=S.juego+cat;
+  const cat=catReal(S.juego), clave=S.juego+cat;
+  S.real=cat;
   let usadas=S.usadas[clave]||[];
   let libres=P[S.juego][cat].filter(q=>!usadas.includes(q));
   if(!libres.length){ usadas=[]; libres=P[S.juego][cat].filter(q=>q!==S.preg); }
@@ -547,7 +564,7 @@ function pintarTele(){
       h+=avisoTimbre();
     }
   }else{
-    const cat=cats()[S.cat];
+    const cat=S.real||'';
     h=`<div class="cat">${S.juego==='cinco'?'Regla de los 5 segundos':'No repetir es la clave'} · ${esc(cat)}</div>`;
     if(S.juego==='cinco'){
       if(S.fase==='listo') h+=S.turno?`<div class="turno">Turno de</div>${cara(S.turno,'gigante')}<div class="nombrote">${esc(nombre(S.turno))}</div>`:'<div class="preg">Agreguen los participantes</div>';
@@ -653,7 +670,7 @@ function pintarCel(){
   }
   else if(est.juego!=='repite') h='<div class="caja"><div class="preg">📺 ¡Miren la tele!</div></div>';
   else if(est.fase==='escribe'){
-    h=`<div class="caja"><div class="cat">${esc(Object.keys(P.repite)[est.cat])}</div><div class="preg">${esc(est.preg)}</div></div>`;
+    h=`<div class="caja"><div class="cat">${esc(est.real||'')}</div><div class="preg">${esc(est.preg)}</div></div>`;
     if(soy&&(!est.enviaron.includes(yo)||corrigiendo||enviando)) pizarra=true;
     else if(soy) h+='<div class="caja">✅ ¡Enviado! Esperando a los demás…<button id="corregir">✏️ Corregir</button></div>';
   }else h='<div class="caja"><div class="preg">📺 ¡Miren la tele!</div></div>';

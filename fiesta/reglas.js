@@ -13,5 +13,6 @@ window.REGLAS={
  "bomba": "Esta es la bomba. En la televisión aparece una sílaba. Di una palabra que la tenga, y pasa el turno al siguiente. La bomba explota en cualquier momento, sin avisar. A quien le explote, pierde un punto.",
  "verdades": "Vamos con Dos verdades y una mentira. Quien tiene el turno cuenta tres cosas sobre su vida: dos son verdad y una es mentira, y la marca en secreto en su celular. Los demás preguntan durante treinta segundos, y luego votan cuál es la mentira.",
  "emojis": "Vamos con Películas con emojis. En la televisión aparecen unos dibujitos que cuentan una película. Quien la descubra, dice el nombre en voz alta. Si dos hablan al tiempo, toquen el timbre en el celular. Quien maneja el juego suma el punto. Sin pistas vale dos puntos, y con pista, uno.",
- "canta": "Vamos con Canta el reto. Quien tiene el turno recibe una canción secreta en su celular, y debe cantarla de la forma que diga la televisión, sin decir el título. Quien la adivine primero gana un punto, y el cantante también. Si hay empate, toquen el timbre en el celular."
+ "canta": "Vamos con Canta el reto. Quien tiene el turno recibe una canción secreta en su celular, y debe cantarla de la forma que diga la televisión, sin decir el título. Quien la adivine primero gana un punto, y el cantante también. Si hay empate, toquen el timbre en el celular.",
+ "paises": "Vamos con Países y capitales. En la televisión sale un país. Quien sepa su capital, la dice en voz alta. Si dos hablan al tiempo, toquen el timbre en el celular. Quien maneja el juego suma el punto."
 };

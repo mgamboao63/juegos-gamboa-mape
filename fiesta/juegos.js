@@ -4,10 +4,11 @@
 const azar=l=>l[Math.floor(Math.random()*l.length)];
 const mezclar=l=>l.map(x=>[Math.random(),x]).sort((a,b)=>a[0]-b[0]).map(x=>x[1]);
 const banco=id=>window.PREGUNTAS[id];
-const catActual=id=>{const c=Object.keys(banco(id));return c[S.cat]||c[S.cat=0];};
+const catActual=id=>{const c=Object.keys(banco(id));return c.includes(S.real)?S.real:c[0];};   // la categoría de lo último que salió
 /* elige algo del banco sin repetir hasta que se agote */
 function sacar(id){
-  const cat=catActual(id), clave=id+cat, todo=banco(id)[cat];
+  const cat=catReal(id), clave=id+cat, todo=banco(id)[cat];
+  S.real=cat;
   let usadas=S.usadas[clave]||[], libres=todo.filter(x=>!usadas.includes(x));
   if(!libres.length){ usadas=[]; libres=todo; }
   const x=azar(libres); S.usadas[clave]=[...usadas,x]; return x;
@@ -51,9 +52,9 @@ J.impostor={t:'🕵️ El impostor',
   repartir(){
     const l=jugando(); if(l.length<3) return false;
     const n=Math.min(S.num||1,Math.floor((l.length-1)/2))||1;
-    S.pista=S.conPista?catActual('impostor'):'';
     S.impostores=mezclar(l).slice(0,n);
     S.secreto=sacar('impostor');
+    S.pista=S.conPista?catActual('impostor'):'';
     S.cartas=Object.fromEntries(l.map(id=>[id,S.impostores.includes(id)?'IMPOSTOR':S.secreto]));
     S.orden=mezclar(l); S.fase='cartas'; S.fin=0; S.ronda=Date.now(); S.resultado=null;
   },
@@ -176,8 +177,8 @@ J.tabu={t:'🚫 Tabú',
 /* ================= Mímica o dibujo ================= */
 J.mimica={t:'🎭 Mímica o dibujo',
   nueva(){
-    turnoValido(); S.fase='listo'; S.dibujo=''; const dib=catActual('mimica').includes('Dibujo');
-    S.dib=dib; S.secreto=(dib?'Dibuja ':'Haz la mímica de ')+sacar('mimica')+', '+sacar('retos');
+    turnoValido(); S.fase='listo'; S.dibujo=''; const reto=sacar('mimica'), real=S.real, dib=real.includes('Dibujo');
+    S.dib=dib; S.secreto=(dib?'Dibuja ':'Haz la mímica de ')+reto+', '+sacar('retos'); S.real=real;
     S.cartas=jugadores[S.turno]?{[S.turno]:S.secreto}:{};
   },
   accion(a,v){
@@ -346,6 +347,18 @@ J.canta={t:'🎤 Canta el reto', banco:'canciones',
     if(s.turno===yo) return s.cartas[yo]?caja(`<b>Canta:</b><div class="preg">${esc(s.cartas[yo])}</div><span class="nota">${esc(s.texto)}. No digas el título.</span>`):mirar;
     return s.fase==='listo'?mirar:celTimbre(s);
   }
+};
+
+/* ================= Países y capitales ================= */
+J.paises={t:'🌎 Países y capitales',
+  nueva(){ const [p,c]=sacar('paises').split('~'); Object.assign(S,{texto:p,secreto:c,item:'x',fase:'ver',timbre:[],fuera:[],quien:'',ganador:'',veredicto:''}); },
+  valor:()=>1,
+  accion(){ return false; },
+  tele(){
+    return titulo(this.t,S.real)+grande(esc(S.texto))+sub(S.fase==='resp'?'🏛 '+esc(S.secreto):'¿Cuál es su capital?')+avisoTimbre();
+  },
+  mando(s,b){ return '<div class="fila">'+b('resp','','👀 Mostrar capital','oro')+b('sig','','⏭ Siguiente país')+'</div>'+mandoTimbre(s,b); },
+  cel(s){ return celTimbre(s); }
 };
 
 window.EXTRA=J;
