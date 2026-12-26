@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>Gran Premio Gamboa-Mape</title>
+<meta name="description" content="Carrera 3D para el celular: tú contra cinco rivales.">
+<meta name="theme-color" content="#150f3f">
+<meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🏎️</text></svg>">
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;700;800&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box}[hidden]{display:none!important}
+html,body{margin:0;height:100%;overscroll-behavior:none}
+body{font-family:"Baloo 2",system-ui,sans-serif;color:#fff;background:radial-gradient(circle at 20% 0,#4a2a9c,#150f3f 60%);overflow:hidden}
+button{font:inherit;color:#fff;background:#ffffff22;border:0;border-radius:16px;padding:10px 18px;font-weight:700;cursor:pointer}
+#menu{position:fixed;inset:0;overflow:auto;display:flex;padding:max(16px,env(safe-area-inset-top)) max(18px,env(safe-area-inset-right)) max(16px,env(safe-area-inset-bottom)) max(18px,env(safe-area-inset-left))}
+#menu>div{margin:auto;width:min(560px,100%);display:flex;flex-direction:column;gap:12px;align-items:center;text-align:center}
+h1{margin:0;font-size:clamp(28px,7vmin,46px);line-height:1.05}
+.oro{background:#ffd86b;color:#2a1500;font-size:26px;padding:12px 40px;box-shadow:0 6px 0 #c79a2a}
+.fila{display:flex;gap:8px;flex-wrap:wrap;justify-content:center}
+.activo{background:#ffd86b;color:#2a1500}
+.nota{opacity:.85;font-size:15px;line-height:1.3;margin:0}
+.res{width:100%;display:flex;flex-direction:column;gap:5px}
+.res div{display:flex;gap:10px;align-items:center;background:#ffffff1c;border-radius:10px;padding:4px 12px;border-left:7px solid var(--c);font-weight:700}
+.res div.yo{background:#ffd86b;color:#2a1500}.res span{flex:1;text-align:left}
+@media (orientation:landscape) and (max-height:480px){#menu>div{gap:7px}h1{font-size:26px}.oro{font-size:21px;padding:8px 34px}.res{display:grid;grid-template-columns:1fr 1fr}.nota{font-size:13px}}
+</style>
+</head>
+<body>
+<div id="menu"><div></div></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js" defer></script>
+<script>
+/* Un solo jugador: esta página hace de tele y de celular a la vez, sin conexión con la sala de la familia. */
+window.SOLO=true; window.PREGUNTAS={}; window.EXTRA={};
+const $=id=>document.getElementById(id), esc=t=>String(t).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const RAIZ='', X=window.EXTRA, jugadores={yo:{nombre:'Tú'}}, fotos={}, yo='yo', cara=()=>'🏎️', nombre=()=>'Tú', punto=()=>{}, avisoTele=()=>{};
+const S={juego:'carrera',intro:null,tabla:false,ronda:0,musica:true,en:['yo']};
+let est=null, recibido=0, desfase=0, ultimoInfo='', audio=null, bufs={};
+const red={connected:true,publish(t,m){ const d=JSON.parse(m); if(t==='fiesta/auto') X.carrera.deCelular(d); else if(t==='fiesta/pista') X.carrera.deTele(d); }};
+function pitar(f,d){ if(audio?.state!=='running') return; const o=audio.createOscillator(), g=audio.createGain(), t=audio.currentTime; o.type='square'; o.frequency.value=f; g.gain.setValueAtTime(.09,t); g.gain.exponentialRampToValueAtTime(.001,t+d); o.connect(g).connect(audio.destination); o.start(t); o.stop(t+d); }
+function sonar(){ [523,659,784,1047].forEach((f,i)=>setTimeout(()=>pitar(f,.16),i*120)); }
+function bufer(a){ return bufs[a]||(bufs[a]=fetch('audio/'+a+'?v=1').then(r=>{ if(!r.ok) throw 0; return r.arrayBuffer(); }).then(d=>new OfflineAudioContext(1,1,44100).decodeAudioData(d)).catch(()=>{ delete bufs[a]; return null; })); }
+function cambio(){ est={...S,hora:Date.now()}; recibido=Date.now(); pinta(); }
+function pintarCel(){ if(['salida','corre'].includes(S.fase)){ X.carrera.nueva(); cambio(); } else pinta(); }
+</script>
+<script src="carrera-pista.js?v=21"></script>
+<script src="carrera.js?v=21b"></script>
+<script>
+const hora=t=>t>=60?Math.floor(t/60)+':'+(t%60).toFixed(1).padStart(4,'0'):t.toFixed(1)+' s';
+function pinta(){
+  const c=['salida','corre'].includes(S.fase); $('menu').hidden=c; $('menu').style.display=c?'none':''; if(c) return;
+  const i=(S.res||[]).findIndex(r=>r.id==='yo'), facil=X.carrera._facil();
+  $('menu').firstElementChild.innerHTML=(S.fase==='fin'?`<h1>${['🥇 ¡Ganaste!','🥈 ¡Segundo!','🥉 ¡Tercero!'][i]||'🏁 Llegaste '+(i+1)+'º'}</h1><div class="res">${S.res.map((r,k)=>`<div class="${r.id==='yo'?'yo':''}" style="--c:${r.color}"><b>${k+1}º</b><span>${esc(r.n)}</span><b>${r.t?hora(r.t):'—'}</b></div>`).join('')}</div>`:'<h1>🏎️ Gran Premio<br>Gamboa-Mape</h1>')+
+    `<button class="oro" data-ir="1">${S.fase==='fin'?'🔁 Otra carrera':'🚦 ¡Correr!'}</button><div class="fila">${[2,3,5].map(n=>`<button data-vueltas="${n}" class="${S.vueltas===n?'activo':''}">${n} vueltas</button>`).join('')}<button data-facil="1" class="${facil?'activo':''}">${facil?'✅':'⬜'} Ayuda</button><button data-musica="1">${S.musica?'🎶':'🔇'}</button></div><p class="nota">Acuesta el celular. Tú contra cinco robots.</p>`;
+}
+let vigia=null; const despierto=async()=>{ try{ vigia=await navigator.wakeLock?.request('screen'); }catch{} };
+$('menu').addEventListener('click',e=>{
+  const b=e.target.closest('button'); if(!b) return;
+  try{ audio=audio||new AudioContext(); audio.resume(); }catch{}
+  if(b.dataset.vueltas) S.vueltas=Number(b.dataset.vueltas); else if(b.dataset.musica) S.musica=!S.musica;
+  else if(b.dataset.ir){ despierto(); document.documentElement.requestFullscreen?.({navigationUI:'hide'}).then(()=>screen.orientation?.lock?.('landscape')).catch(()=>{}); X.carrera.vivo('yo'); X.carrera.accion('empezar'); }
+  else return;
+  cambio();
+});
+document.addEventListener('visibilitychange',()=>{ if(!audio) return; document.hidden?audio.suspend():audio.resume(); });
+setInterval(()=>recibido=Date.now(),5000);
+X.carrera.nueva(); X.carrera._solo(); cambio();
+</script>
+</body>
+</html>

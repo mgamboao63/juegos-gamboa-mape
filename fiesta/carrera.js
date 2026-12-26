@@ -2,7 +2,7 @@
    Cada celular mueve su propio carro (responde al instante) y le cuenta a la tele dónde va, 10 veces por segundo.
    La tele junta a todos, mueve los robots y los disparos, y muestra la carrera como en una transmisión. */
 (function(){
-const Q=window.PISTA, {L,en,VMAX}=Q;
+const SOLO=!!window.SOLO, Q=window.PISTA, {L,en,VMAX}=Q;
 window.PREGUNTAS.carrera={'Gran Premio':['-']};
 const COLOR=['#e63946','#2f80ed','#27ae60','#f2c94c','#9b51e0','#f2994a','#22c1c3','#eb5fa7','#9ccc2f','#f5f5f5','#8d5a3b','#5b6bd6','#ff8fa3','#3a3f4b','#00a884'];
 const ROBOTS=['Rayo','Cometa','Tornado','Chispa','Trueno'];
@@ -363,7 +363,7 @@ function avanzarTv(){
   if(S.juego!=='carrera'||S.intro||S.tabla){ if(S.juego!=='carrera') esconderTv(); else { caja.hidden=true; document.body.classList.remove('en-pista'); sonidoMotor(0,false); musicaCarrera(false); if(tv){ const n=Math.ceil(dt/.02); for(let i=0;i<n&&tv;i++) pasoTv(dt/n); } } return -1; }
   if(tv){ const n=Math.ceil(dt/.02); for(let i=0;i<n&&tv;i++) pasoTv(dt/n); }
   if((S.fase==='listo'||S.fase==='fin')&&S.auto){ if(Date.now()>=S.auto){ const l=conectados(); if(l.length&&l.every(id=>S.listos.includes(id))){ arrancar(l); cambio(); } else { S.auto=0; cambio(); } } }
-  const corre=tv&&(S.fase==='corre'||S.fase==='salida'); sonidoMotor(corre?tv.plano.a?.c.v||0:0,corre); musicaCarrera(corre);
+  const corre=tv&&(S.fase==='corre'||S.fase==='salida'); sonidoMotor(corre?(SOLO?mio?.c.v:tv.plano.a?.c.v)||0:0,corre); musicaCarrera(corre);
   return dt;
 }
 function cuadroTv(){
@@ -380,7 +380,7 @@ function cuadroTv(){
   mundo.dibujar(dt); hudTv(o,ahora);
   if(tv&&ahora-miniT>120&&!elegir('.mini').hidden){ miniT=ahora; mapa(elegir('.mini'),o.map(a=>({s:a.c.s,color:a.color,a})),null); }
 }
-if(ES_TELEVISOR()){
+if(SOLO||ES_TELEVISOR()){
   /* aunque la pestaña quede tapada, la carrera sigue y los celulares reciben a sus rivales */
   setInterval(()=>{
     if(!activa) return; if(performance.now()-ult>180) avanzarTv();
@@ -481,7 +481,7 @@ function cuadroCel(){
     q('.velo2').className='velo2 '+(c.giro?'g':c.turbo?'t':c.rebufo?'w':''); }
 }
 let facil=(()=>{try{return localStorage.getItem('gm-facil')==='1'}catch{return false}})();
-if(!ES_TELEVISOR()&&!/^#control/.test(location.hash)){
+if(SOLO||!ES_TELEVISOR()&&!/^#control/.test(location.hash)){
   requestAnimationFrame(cuadroCel);
   setInterval(()=>{
     const ya=enCarrera();
@@ -557,6 +557,9 @@ window.EXTRA.carrera={t:'🏎️ Circuito de velocidad',
     const listo=(s.listos||[]).includes(yo), i=(s.res||[]).findIndex(r=>r.id===yo);
     return cajita((s.fase==='fin'&&i>=0?`<div class="preg">${['🥇','🥈','🥉'][i]||'🏁'} Llegaste ${i+1}º</div>`:'<div class="preg">🏎️ Circuito de velocidad</div>')+(listo?'<b>✅ Listo. Esperando a los demás…</b>':`<button class="grande verde" data-voto="listo">${s.fase==='fin'?'🔁 ¡Otra carrera!':'✅ ¡Listo!'}</button>`)+'<span class="nota">Acuesta el celular. Con la izquierda giras; con la derecha frenas y usas los premios. El carro acelera solo.</span>')+cajita(ayuda);
   },
+  _facil:()=>facil,
+  /* un solo jugador: las cuentas de la tele corren aquí mismo, sin dibujar otra pista */
+  _solo(){ caja=Object.assign(document.createElement('div'),{innerHTML:'<div class="luces"><i></i><i></i><i></i></div><div class="rotulo"></div>'}); fetch('audio/carrera-voz.json?v=21').then(r=>r.json()).then(j=>vozIdx=j).catch(()=>{}); activa=true; ult=performance.now(); requestAnimationFrame(cuadroTv); },
   _tv:()=>tv, _mm:()=>mm, _mio:()=>mio, _mundo:()=>mundo||mundoCel, _paso:n=>{ for(let i=0;i<n;i++){ pasoTv(.02); } }
 };
 })();
