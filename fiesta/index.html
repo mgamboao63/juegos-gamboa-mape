@@ -456,6 +456,10 @@ function accion(a,v){
     S.fase='resp'; S.fin=0; sonar('bien');
   }
   else if(a==='otra'&&conTimbre(S.juego)) limpiarTimbre();
+  else if(a==='cat'){ S.cat=Math.max(0,Number(v)||0); nuevaPregunta(); }
+  else if(a==='sig'){ if(S.juego==='cinco') siguienteTurno(); nuevaPregunta(); }
+  else if(a==='turno'&&jugadores[v]){ S.turno=v; if(S.fase!=='listo') nuevaPregunta(); }
+  else if(a==='empezar'&&S.juego==='cinco'&&S.fase==='listo'){ cuentaAtras('corre'); pitar(880,.15); }
   else if((a==='logro'||a==='fallo')&&S.juego==='cinco'&&(S.fase==='corre'||S.fase==='juzga')){
     const bien=a==='logro';
     if(jugadores[S.turno]) punto(S.turno,'5 segundos',bien?1:-1);
