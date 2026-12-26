@@ -309,7 +309,7 @@ J.emojis={t:'😀 Películas con emojis',
     else return false;
   },
   tele(){
-    return titulo(this.t)+`<div class="emojis">${S.texto}</div>`+(S.pista&&S.fase!=='resp'?sub('💡 '+esc(S.pista)):'')+
+    return titulo(this.t)+`<div class="emojis">${S.texto.replace(/\{(\w+)\}/g,(m,k)=>window.ICONOS?.[k]||m)}</div>`+(S.pista&&S.fase!=='resp'?sub('💡 '+esc(S.pista)):'')+
       (S.fase==='resp'?grande(esc(S.secreto)):`<div class="chapa">Vale ${this.valor(S)} punto${this.valor(S)>1?'s':''}</div>`)+avisoTimbre();
   },
   mando(s,b){ return '<div class="fila">'+b('pista','','💡 Pista','oro')+b('resp','','👀 Mostrar respuesta')+b('sig','','⏭ Siguiente')+'</div>'+mandoTimbre(s,b); },
