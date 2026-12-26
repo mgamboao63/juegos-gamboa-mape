@@ -257,6 +257,7 @@ function htmlMando(s){
   const pts=`<div class="fila"><button data-ui="pts" class="${verPts?'activo':''}">➕➖ Puntos</button>${b('tabla','',s.tabla?'🎮 Volver al juego':'🏆 Ver tabla',s.tabla?'activo':'')}</div>`+
     (verPts?'<div class="fila">'+ranking().map(j=>`<span class="marca">${esc(j.nombre)} <b>${j.total}</b>${b('pto',j.id+'|-1','−1','rojo')}${b('pto',j.id+'|1','+1','verde')}</span>`).join('')+'</div>':'');
   h+=pts;
+  h+='<div class="fila"><button data-r="inicio">🏠 Inicio y QR</button><button data-r="ceropts">🔄 Puntos en cero</button><button data-r="cerotodo" class="rojo">🧹 Nueva partida</button></div>';
   if(s.juego!=='menu'){
     if(s.intro) return h+'<div class="fila">'+b('jugar','','▶ Empezar a jugar','oro')+b('reglas','','🔊 Repetir reglas')+'</div></div>';
     h+='<div class="fila">'+b('reglas','','📖 Reglas')+'</div>';
@@ -305,6 +306,30 @@ const narrador=new Audio();
 function narrar(juego){
   parar(); narrador.pause(); narrador.src=`audio/${juego}.mp3?v=8`;
   narrador.play().catch(x=>{ if(x.name==='NotAllowedError') $('sonido').textContent='🔇 ¡Toca aquí para el sonido!'; });
+}
+/* voz que lee la pregunta de los 5 segundos; el reloj empieza cuando termina */
+let vocesCinco={}, bufs={}, leyendo=null, lectura=0;
+const cargarVoces=()=>fetch('audio/cinco.json?v=1').then(r=>r.json()).then(j=>vocesCinco=j).catch(()=>{});
+function bufer(archivo){
+  return bufs[archivo]||(bufs[archivo]=fetch('audio/'+archivo+'?v=1').then(r=>{ if(!r.ok) throw 0; return r.arrayBuffer(); })
+    .then(d=>new OfflineAudioContext(1,1,44100).decodeAudioData(d)).catch(()=>{ delete bufs[archivo]; return null; }));
+}
+function callar(){ lectura++; if(leyendo){ leyendo.onended=null; try{leyendo.stop();}catch{} leyendo=null; } }
+function arrancaReloj(){ cuentaAtras('corre'); pitar(880,.15); }
+function leerPregunta(){
+  const v=vocesCinco[S.preg];
+  if(!v) return arrancaReloj();
+  callar(); S.fase='lee'; S.fin=0; narrador.pause();
+  const mia=lectura, listo=()=>{ if(mia!==lectura||S.fase!=='lee') return; leyendo=null; lectura++; arrancaReloj(); cambio(); };
+  setTimeout(listo,v[2]*1000+3000);   // por si el sonido no arranca
+  bufer(v[0]).then(async b=>{
+    if(mia!==lectura) return;
+    try{ audio=audio||new AudioContext(); await Promise.race([audio.resume(),new Promise(r=>setTimeout(r,400))]); }catch{}
+    if(mia!==lectura) return;
+    if(!b||audio?.state!=='running'){ if(b) $('sonido').textContent='🔇 ¡Toca aquí para el sonido!'; return listo(); }
+    leyendo=audio.createBufferSource(); leyendo.buffer=b; leyendo.connect(audio.destination);
+    leyendo.onended=listo; leyendo.start(0,v[1],v[2]+.05);
+  });
 }
 function sonar(n){ for(const [f,d,t] of SONIDOS[n]||[]) setTimeout(()=>pitar(f,d),t); }
 /* ---------- timbre: el primero en tocar responde ---------- */
@@ -356,7 +381,7 @@ function difundir(){
   const {usadas,fin,item,votos,secreto,impostores,dibujo,resultado,...s}=S;   // lo secreto y los títulos no viajan a los celulares
   publicar('fiesta/estado',{...s,cats:cats(),seg:resta(),hora:Date.now()},true);
 }
-function cambio(){ poner('gm-fiesta-'+sala,{juego:S.juego,cat:S.cat,preg:S.preg,turno:S.turno,en:S.en,usadas:S.usadas}); pintarTele(); difundir(); }
+function cambio(){ if(S.juego==='cinco'&&vocesCinco[S.preg]) bufer(vocesCinco[S.preg][0]); poner('gm-fiesta-'+sala,{juego:S.juego,cat:S.cat,preg:S.preg,turno:S.turno,en:S.en,usadas:S.usadas}); pintarTele(); difundir(); }
 
 /* ---------- películas y canciones: se leen del disco, nunca se envían ---------- */
 const biblio={peli:[],cancion:[],imagen:[]};
@@ -455,6 +480,7 @@ function nuevaPregunta(){
   S.preg=libres[Math.floor(Math.random()*libres.length)];
   S.usadas[clave]=[...usadas,S.preg];
   dibujos={};   // las respuestas se borran al pasar de pregunta
+  callar();
   Object.assign(S,{fase:S.juego==='cinco'?'listo':'escribe',enviaron:[],rep:[],sumado:false,castigo:false,ronda:Date.now(),fin:0});
 }
 function siguienteTurno(){
@@ -464,6 +490,14 @@ function siguienteTurno(){
 function punto(id,juego,pts=1){ publicar('puntos/'+codigo(10),{jugador:id,juego,pts,hora:Date.now()},true); }
 function cuentaAtras(fase){ S.fase=fase; S.fin=Date.now()+5000; ultimoSeg=0; }
 const todosListos=()=>S.en.length&&S.en.every(id=>S.enviaron.includes(id));
+
+function irAlInicio(){ callar(); parar(); narrador.pause(); Object.assign(S,{juego:'menu',intro:false,tabla:false,fin:0,fase:''}); limpiarTimbre(); }
+function borrarPuntos(){ for(const id of Object.keys(puntos)){ delete puntos[id]; publicar('puntos/'+id,null,true); } }
+function borrarTodo(){
+  borrarPuntos();
+  for(const id of Object.keys(jugadores)){ delete jugadores[id]; publicar('jugadores/'+id,null,true); }
+  fotos={}; guardarFotos(); Object.assign(S,{en:[],turno:'',coronas:{}}); irAlInicio(); pintarPart();
+}
 
 function accion(a,v){
   if(a==='nuevo') agregar(v);
@@ -475,9 +509,12 @@ function accion(a,v){
     return;   // la pantalla se actualiza cuando llega el punto
   }
   else if(a==='juego'&&JUEGOS[v]){ S.juego=v; S.cat=0; nuevaPregunta(); if(v==='cinco'&&!jugadores[S.turno]) siguienteTurno(); S.intro=true; narrar(v); }
+  else if(a==='inicio') irAlInicio();
+  else if(a==='ceropts'){ borrarPuntos(); S.coronas={}; irAlInicio(); }
+  else if(a==='cerotodo') borrarTodo();
   else if(S.juego==='menu') return;
   else if(a==='jugar'){ S.intro=false; narrador.pause(); }
-  else if(a==='reglas'){ S.intro=true; S.tabla=false; narrar(S.juego); }
+  else if(a==='reglas'){ if(S.fase==='lee'){ callar(); S.fase='listo'; } S.intro=true; S.tabla=false; narrar(S.juego); }
   else if(S.intro&&!['juego','cat'].includes(a)) return;   // primero las reglas
   else if(X[S.juego]&&a!=='cat'&&!(conTimbre(S.juego)&&['gana','resp','otra'].includes(a))){
     const j=X[S.juego];
@@ -496,7 +533,7 @@ function accion(a,v){
   else if(a==='cat'){ S.cat=Math.max(0,Number(v)||0); nuevaPregunta(); }
   else if(a==='sig'){ if(S.juego==='cinco') siguienteTurno(); nuevaPregunta(); }
   else if(a==='turno'&&jugadores[v]){ S.turno=v; if(S.fase!=='listo') nuevaPregunta(); }
-  else if(a==='empezar'&&S.juego==='cinco'&&S.fase==='listo'){ cuentaAtras('corre'); pitar(880,.15); }
+  else if(a==='empezar'&&S.juego==='cinco'&&S.fase==='listo') leerPregunta();
   else if((a==='logro'||a==='fallo')&&S.juego==='cinco'&&(S.fase==='corre'||S.fase==='juzga')){
     const bien=a==='logro';
     if(jugadores[S.turno]) punto(S.turno,'5 segundos',bien?1:-1);
@@ -570,7 +607,7 @@ function pintarTele(){
       if(S.fase==='listo') h+=S.turno?`<div class="turno">Turno de</div>${cara(S.turno,'gigante')}<div class="nombrote">${esc(nombre(S.turno))}</div>`:'<div class="preg">Agreguen los participantes</div>';
       else{
         h+=`<div class="turno">${cara(S.turno)}${esc(nombre(S.turno))}</div><div class="preg">Nombra ${esc(S.preg)}</div>`;
-        h+=S.fase==='corre'?`<div class="reloj">${resta()}</div>`:'<div class="turno">⏰ ¡Tiempo!</div>';
+        h+=S.fase==='corre'?`<div class="reloj">${resta()}</div>`:S.fase==='lee'?'<div class="turno">👂 Escuchen…</div>':'<div class="turno">⏰ ¡Tiempo!</div>';
       }
     }else if(S.fase==='escribe'){
       h+=`<div class="preg">${esc(S.preg)}</div><div class="turno">✍️ Escriban en el celular</div><div class="fila">${S.en.map(id=>`<span class="chapa ${S.enviaron.includes(id)?'ya':''}">${S.enviaron.includes(id)?'✔ ':'… '}${esc(nombre(id))}</span>`).join('')||'<span class="chapa">Escaneen el código para entrar</span>'}</div>`;
@@ -708,6 +745,7 @@ function enviarDibujo(){
 }
 
 /* ================= toques ================= */
+const AVISOS={ceropts:'¿Poner todos los puntos en cero? Los participantes se quedan.',cerotodo:'¿Empezar una partida nueva? Se borran TODOS los participantes, fotos y puntos.'};
 document.addEventListener('click',ev=>{
   const b=ev.target.closest('[data-a],button'); if(!b) return;
   if(b.dataset.voto){ miVoto=est.ronda+'|'+b.dataset.voto; publicar('fiesta/cmd',{t:'voto',id:yo,ronda:est.ronda,v:b.dataset.voto}); ultimoInfo=''; return pintarCel(); }
@@ -715,6 +753,12 @@ document.addEventListener('click',ev=>{
   if(b.dataset.mentira){ miVoto=est.ronda+'|m'+b.dataset.mentira; publicar('fiesta/cmd',{t:'mentira',id:yo,ronda:est.ronda,v:b.dataset.mentira}); ultimoInfo=''; return pintarCel(); }
   if(b.dataset.tabu){ publicar('fiesta/cmd',{t:'tabu',id:yo,ronda:est.ronda,v:b.dataset.tabu}); return; }
   if(b.dataset.ui){ verPts=!verPts; return repintar(); }
+  if(b.dataset.r){
+    const r=b.dataset.r;
+    if(AVISOS[r]&&!confirm(AVISOS[r])) return;
+    if(ES_TELE) accion(r); else publicar('fiesta/cmd',{t:'dir',a:r});
+    return;
+  }
   if(b.dataset.a){
     if(ES_TELE) accion(b.dataset.a,b.dataset.v);
     else publicar('fiesta/cmd',{t:'dir',a:b.dataset.a,v:b.dataset.v});
@@ -727,13 +771,7 @@ document.addEventListener('click',ev=>{
   else if(b.id==='cerrar-remoto') $('remoto').hidden=true;
   else if(b.id==='ver-part'){ $('part').hidden=false; pintarPart(); $('np').focus(); }
   else if(b.id==='cerrar-part') $('part').hidden=true;
-  else if(b.id==='cero'){
-    if(!confirm('¿Borrar TODOS los participantes y puntos? No se puede recuperar.')) return;
-    for(const id of Object.keys(puntos)){ delete puntos[id]; publicar('puntos/'+id,null,true); }
-    for(const id of Object.keys(jugadores)){ delete jugadores[id]; publicar('jugadores/'+id,null,true); }
-    fotos={}; guardarFotos();
-    Object.assign(S,{en:[],turno:'',coronas:{},juego:'menu',tabla:false}); parar(); pintarPart(); cambio();
-  }
+  else if(b.id==='cero'){ if(confirm(AVISOS.cerotodo)){ borrarTodo(); cambio(); } }
   else if(b.dataset.fuera) quitarJugador(b.dataset.fuera);
   else if(b.id==='completa') document.documentElement.requestFullscreen().catch(()=>{});
   else if(b.dataset.soy) entrar(b.dataset.soy);
@@ -871,6 +909,7 @@ if(ES_TELE){
   new QRCode($('qr2'),{text:location.origin+location.pathname+'?s='+sala+'#control',width:320,height:320,correctLevel:QRCode.CorrectLevel.M});
   setInterval(difundir,8000);
   for(const t of ['peli','cancion','imagen']) $('f-'+t).addEventListener('change',ev=>{ cargar(t,ev.target.files).then(()=>ev.target.value=''); });
+  cargarVoces();
   Promise.all(['peli','cancion','imagen'].map(t=>almacen('readonly',o=>o.get(t)).then(l=>{ if(l) biblio[t]=l; }).catch(()=>{})))
     .then(()=>{ if(S.juego!=='menu') nuevaPregunta(); cambio(); });
   red.on('connect',()=>setTimeout(()=>{ fotos=leer('gm-fotos-'+sala)||{}; prepararLlave(); pintarTele(); difundir(); },700));
