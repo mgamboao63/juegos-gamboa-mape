@@ -229,7 +229,9 @@ body:not(.con-mando) #barra{display:none}
 <script src="imagenes.js?v=20"></script>
 <script src="emo.js?v=10"></script>
 <script src="juegos.js?v=20"></script>
-<script src="reglas.js?v=20"></script>
+<script src="carrera-pista.js?v=21"></script>
+<script src="carrera.js?v=21"></script>
+<script src="reglas.js?v=21"></script>
 <script>
 const $=id=>document.getElementById(id);
 const esc=t=>String(t).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
@@ -270,18 +272,20 @@ function ajustarHora(d){
   if(ahora-medido>60000) mejorViaje=1e9;
   if(viaje>=0&&viaje<mejorViaje){ mejorViaje=viaje; medido=ahora; desfase=d.h-(d.c+ahora)/2; }
 }
-if(!ES_TELE&&!ES_CONTROL) setInterval(()=>{ if(red.connected&&!document.hidden) publicar('fiesta/cmd',{t:'ping',aparato,c:Date.now()}); },4000);
+if(!ES_TELE&&!ES_CONTROL) setInterval(()=>{ if(red.connected&&!document.hidden) publicar('fiesta/cmd',{t:'ping',aparato,id:yo,c:Date.now()}); },4000);
 const publicar=(t,d,retain)=>red.publish(RAIZ+t,d===null?'':JSON.stringify(d),{qos:1,retain:!!retain});
 red.on('connect',()=>{
   $('red').style.display='none';
-  red.subscribe([RAIZ+'jugadores/+',RAIZ+'puntos/+',RAIZ+'fiesta/'+(ES_TELE?'cmd':'estado'),...(ES_TELE?[]:ES_CONTROL?[RAIZ+'fiesta/clave']:[RAIZ+'fiesta/hora/'+aparato,RAIZ+'fiesta/llave'])],{qos:1});
+  red.subscribe([RAIZ+'jugadores/+',RAIZ+'puntos/+',RAIZ+'fiesta/'+(ES_TELE?'cmd':'estado'),...(ES_TELE?[RAIZ+'fiesta/auto']:ES_CONTROL?[RAIZ+'fiesta/clave']:[RAIZ+'fiesta/hora/'+aparato,RAIZ+'fiesta/llave',RAIZ+'fiesta/pista'])],{qos:1});
 });
 red.on('offline',()=>$('red').style.display='block');
 red.on('message',(t,m)=>{
   const p=t.slice(RAIZ.length);
   let d=null;
   if(m.length){ try{d=JSON.parse(m.toString());}catch{return;} if(!d||typeof d!=='object') return; }
-  if(p==='fiesta/llave'){ if(!ES_TELE) llavePub=d; }
+  if(p==='fiesta/auto'){ if(ES_TELE&&d) X.carrera.deCelular(d); }
+  else if(p==='fiesta/pista'){ if(!ES_TELE&&d) X.carrera.deTele(d); }
+  else if(p==='fiesta/llave'){ if(!ES_TELE) llavePub=d; }
   else if(p==='fiesta/clave'){ if(ES_CONTROL) abrirClave(d); }
   else if(p.startsWith('jugadores/')){
     const id=p.slice(10);
@@ -395,7 +399,7 @@ async function activarAudio(){
   if(audio?.state==='running') $('sonido').hidden=true;
 }
 function nivelFondo(){
-  if(!S.musica||['cancion','canta'].includes(S.juego)&&!S.intro||(S.juego==='bomba'&&S.fase==='corre')) return 0;
+  if(!S.musica||['cancion','canta'].includes(S.juego)&&!S.intro||(S.juego==='bomba'&&S.fase==='corre')||(S.juego==='carrera'&&['salida','corre'].includes(S.fase))) return 0;
   if(!narrador.paused||S.fase==='lee') return .025;
   return S.juego==='menu'?.2:S.fase==='corre'?.06:.1;
 }
@@ -658,9 +662,9 @@ function recibir(d){
     S.saludo={aparato:d.aparato,id};
     return cambio();
   }
+  if(d.t==='ping'){ X.carrera.vivo(d.id); return publicar('fiesta/hora/'+String(d.aparato).replace(/\W/g,''),{c:d.c,h:Date.now()}); }
   if(S.intro) return;
   if(d.t==='timbre') return tocaronTimbre(d);
-  if(d.t==='ping') return publicar('fiesta/hora/'+String(d.aparato).replace(/\W/g,''),{c:d.c,h:Date.now()});
   if(['voto','tabu','trazo','mentira'].includes(d.t)){
     const j=X[S.juego];
     if(j?.recibir&&j.recibir(d)!==false) cambio();
@@ -682,7 +686,7 @@ let verJuegos=false;
 function pintarTira(){
   const l=listaJ(), votan=S.fase==='voto'||S.juego==='banderas'&&S.fase==='corre'?S.votaron:S.juego==='repite'?S.enviaron:[], conTurno=S.juego==='cinco'||(X[S.juego]&&!conTimbre(S.juego)&&['tabu','mimica','bomba','verdades'].includes(S.juego))||S.juego==='canta';
   const t=$('tira'); t.classList.toggle('muchas',l.length>8);
-  const h=S.juego==='menu'||S.tabla?'':l.map(j=>`<div class="${votan.includes(j.id)?'listo':conTurno&&S.turno===j.id?'toca':''}">${cara(j.id)}${esc(j.nombre)} <b>${total(j.id)}</b></div>`).join('');
+  const h=S.juego==='menu'||S.tabla||S.juego==='carrera'&&!S.intro?'':l.map(j=>`<div class="${votan.includes(j.id)?'listo':conTurno&&S.turno===j.id?'toca':''}">${cara(j.id)}${esc(j.nombre)} <b>${total(j.id)}</b></div>`).join('');
   if(t.dataset.h!==h){ t.dataset.h=h; t.innerHTML=h; }
 }
 function pintarTele(){
@@ -732,7 +736,7 @@ function pintarTele(){
   e.innerHTML=h;
   const menu=S.juego==='menu';
   document.body.classList.toggle('menu-tv',menu&&!S.tabla);
-  $('qrc').hidden=S.tabla||!(menu||!S.intro&&['impostor','banderas'].includes(S.juego)&&S.fase==='listo'||S.juego==='repite'&&!S.en.length);
+  $('qrc').hidden=S.tabla||!(menu||!S.intro&&['impostor','banderas','carrera'].includes(S.juego)&&S.fase==='listo'||S.juego==='repite'&&!S.en.length);
   pintarTira();
   $('barra').innerHTML=htmlMando({...S,cats:cats()});
   if($('pixel')) pixelar();
@@ -781,7 +785,7 @@ function pintarMando(){
   let r='<div class="caja">📺 Esperando la tele…<br><span class="nota">Abre el juego en el computador y déjalo a la vista.</span></div>', h='';
   if(viva){
     const cat=est.real||(est.cats||[])[est.cat]||'', j=est.juego;
-    const que=est.intro?'Escuchando las reglas':esMedia(j)?(est.ganador?'✅ Adivinó '+esc(nombre(est.ganador)):'Vale '+valor(est)):j==='banderas'?(est.fase==='corre'?`Bandera ${est.paso+1} de 5 · ⏱ ${est.seg}`:'5 banderas'):
+    const que=est.intro?'Escuchando las reglas':esMedia(j)?(est.ganador?'✅ Adivinó '+esc(nombre(est.ganador)):'Vale '+valor(est)):j==='carrera'?({salida:'🚦 Arrancando',corre:'🏎️ En carrera',fin:'🏁 Terminó'}[est.fase]||est.vueltas+' vueltas'):j==='banderas'?(est.fase==='corre'?`Bandera ${est.paso+1} de 5 · ⏱ ${est.seg}`:'5 banderas'):
       j==='prefiero'?est.opciones.map(esc).join(' o '):j==='emojis'?est.texto.replace(/\{(\w+)\}/g,(m,k)=>window.ICONOS?.[k]||m):X[j]?esc(['impostor','tabu','mimica'].includes(j)?'':est.texto):esc(est.preg);
     const suya=claveVista&&claveVista.ronda===est.ronda&&claveVista.r;
     r=j==='menu'?'<div class="caja">🎉 Elige un juego</div>':
