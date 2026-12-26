@@ -64,6 +64,7 @@ h1{font-family:Georgia,serif;color:#ffd86b;text-align:center}
 .muchos .tabla{font-size:min(2.4vh,1.7vw);gap:.5vh .8vw;grid-template-columns:repeat(auto-fit,minmax(12em,1fr))}
 .muchos .tabla div{padding:.4vh .8vw}
 .reglas{max-width:min(1000px,100%);font-size:min(4vh,2.6vw);line-height:1.5;background:#ffffff14;border-radius:20px;padding:2.5vh 2.5vw}
+.nombrote{font-size:min(20vh,11vw);font-weight:900;color:#ffd257;line-height:1.1}
 .empezar{font-size:3.6vh;padding:1.6vh 3vw}
 .castigo{font-size:4.4vh;font-weight:900;background:#c02a4c;border-radius:99px;padding:.8vh 3vw}
 #barra{background:#00000055;border-radius:12px;padding:8px;font-size:14px}
@@ -154,10 +155,10 @@ body.sin-mando #barra{display:none}
 
 <script src="https://cdn.jsdelivr.net/npm/mqtt@5.10.1/dist/mqtt.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
-<script src="preguntas.js?v=5"></script>
-<script src="banco2.js?v=5"></script>
-<script src="juegos.js?v=5"></script>
-<script src="reglas.js?v=5"></script>
+<script src="preguntas.js?v=6"></script>
+<script src="banco2.js?v=6"></script>
+<script src="juegos.js?v=6"></script>
+<script src="reglas.js?v=6"></script>
 <script>
 const $=id=>document.getElementById(id);
 const esc=t=>String(t).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
@@ -242,8 +243,8 @@ function htmlMando(s){
   }else if(s.juego==='cinco'){
     h+='<h3>Turno de</h3><div class="fila">'+(listaJ().map(j=>b('turno',j.id,esc(j.nombre),j.id===s.turno?'activo':'')).join('')||'<span class="nota">Aún no hay participantes</span>')+'</div><div class="fila">';
     if(s.fase==='listo') h+=b('empezar','','▶ Empezar los 5 segundos','oro');
-    if(s.fase==='juzga') h+=b('logro','','✅ Lo logró (+1)','verde')+b('fallo','','❌ No lo logró (−1)','rojo');
-    h+=b('sig','','⏭ Siguiente')+'</div>';
+    if(s.fase==='corre'||s.fase==='juzga') h+=b('logro','','✅ Bien (+1)','verde')+b('fallo','','❌ Mal (−1)','rojo');
+    h+=b('sig','','⏭ Saltar sin puntos')+'</div>';
   }else{
     if(s.fase==='escribe') h+='<div class="fila">'+b('mostrar','','👀 Mostrar ya','oro')+b('sig','','⏭ Cambiar pregunta')+'</div><h3>Jugando (toca ✕ si alguien no va a jugar)</h3><div class="fila">'+s.en.map(id=>b('quitar',id,esc(nombre(id))+' ✕')).join('')+'</div>';
     if(s.fase==='muestra'){
@@ -270,7 +271,7 @@ const SONIDOS={bien:[[660,.12,0],[880,.12,110],[1320,.3,220]],mal:[[160,.35,0],[
   redoble:[...Array(14).keys()].map(i=>[180+i*8,.05,i*55]).concat([[880,.4,800]])};
 const narrador=new Audio();
 function narrar(juego){
-  parar(); narrador.pause(); narrador.src=`audio/${juego}.mp3?v=5`;
+  parar(); narrador.pause(); narrador.src=`audio/${juego}.mp3?v=6`;
   narrador.play().catch(x=>{ if(x.name==='NotAllowedError') $('sonido').textContent='🔇 ¡Toca aquí para el sonido!'; });
 }
 function sonar(n){ for(const [f,d,t] of SONIDOS[n]||[]) setTimeout(()=>pitar(f,d),t); }
@@ -431,8 +432,11 @@ function accion(a,v){
   else if(a==='sig'){ if(S.juego==='cinco') siguienteTurno(); nuevaPregunta(); }
   else if(a==='turno'&&jugadores[v]){ S.turno=v; if(S.fase!=='listo') nuevaPregunta(); }
   else if(a==='empezar'&&S.juego==='cinco'&&S.fase==='listo'){ cuentaAtras('corre'); pitar(880,.15); }
-  else if(a==='logro'&&S.fase==='juzga'){ if(jugadores[S.turno]) punto(S.turno,'5 segundos'); siguienteTurno(); nuevaPregunta(); }
-  else if(a==='fallo'&&S.fase==='juzga'){ if(jugadores[S.turno]) punto(S.turno,'5 segundos',-1); S.fase='fin'; S.castigo=true; sonar('mal'); }
+  else if((a==='logro'||a==='fallo')&&S.juego==='cinco'&&(S.fase==='corre'||S.fase==='juzga')){
+    const bien=a==='logro';
+    if(jugadores[S.turno]) punto(S.turno,'5 segundos',bien?1:-1);
+    sonar(bien?'bien':'mal'); siguienteTurno(); nuevaPregunta();
+  }
   else if(a==='mostrar'&&S.fase==='escribe'&&S.enviaron.length) cuentaAtras('cuenta');
   else if(a==='quitar'){ S.en=S.en.filter(x=>x!==v); delete dibujos[v]; S.enviaron=S.enviaron.filter(x=>x!==v); if(S.fase==='escribe'&&todosListos()) cuentaAtras('cuenta'); }
   else if(a==='rep'&&S.fase==='muestra'&&!S.sumado){ S.rep=S.rep.includes(v)?S.rep.filter(x=>x!==v):[...S.rep,v]; S.castigo=S.rep.length>0; }
@@ -457,12 +461,6 @@ function recibir(d){
     if(!S.en.includes(d.id)) S.en.push(d.id);
     S.timbre.push(d.id);
     if(!S.quien||S.veredicto==='no'){ S.quien=S.timbre[0]; S.veredicto=''; parar(); pitar(1000,.2); }
-    return cambio();
-  }
-  if(d.t==='voto'&&S.juego==='cinco'){
-    if(S.fase!=='juzga'||d.ronda!==S.ronda||!jugadores[d.id]||d.id===S.turno||!['si','no'].includes(d.v)) return;
-    S.votos[d.id]=d.v;
-    const v=Object.values(S.votos); S.tally=[v.filter(x=>x==='si').length,v.filter(x=>x==='no').length];
     return cambio();
   }
   if(['voto','tabu','dibujo','mentira'].includes(d.t)){
@@ -508,12 +506,11 @@ function pintarTele(){
     const cat=cats()[S.cat];
     h=`<div class="cat">${S.juego==='cinco'?'Regla de los 5 segundos':'No repetir es la clave'} · ${esc(cat)}</div>`;
     if(S.juego==='cinco'){
-      h+=S.turno?`<div class="turno">Turno de ${esc(nombre(S.turno))}</div>`:'';
-      if(S.fase==='listo') h+='<div class="preg">¿Listo? 🤫<br>La pregunta sale al empezar</div>';
-      else h+=`<div class="preg">Nombra ${esc(S.preg)}</div>`;
-      if(S.fase==='corre') h+=`<div class="reloj">${resta()}</div>`;
-      if(S.fase==='juzga') h+='<div class="turno">⏰ ¡Tiempo! ¿Lo logró?</div>'+(S.tally?`<div class="chapa">Votos: 👍 ${S.tally[0]} · 👎 ${S.tally[1]}</div>`:'<div class="chapa">Voten en el celular</div>');
-      if(S.castigo) h+='<div class="castigo">−1 punto · 🥃 ¡Penitencia o shot!</div>';
+      if(S.fase==='listo') h+=S.turno?`<div class="turno">Turno de</div><div class="nombrote">${esc(nombre(S.turno))}</div>`:'<div class="preg">Agreguen los participantes</div>';
+      else{
+        h+=`<div class="turno">${esc(nombre(S.turno))}</div><div class="preg">Nombra ${esc(S.preg)}</div>`;
+        h+=S.fase==='corre'?`<div class="reloj">${resta()}</div>`:'<div class="turno">⏰ ¡Tiempo!</div>';
+      }
     }else if(S.fase==='escribe'){
       h+=`<div class="preg">${esc(S.preg)}</div><div class="turno">✍️ Escriban en el celular</div><div class="fila">${S.en.map(id=>`<span class="chapa ${S.enviaron.includes(id)?'ya':''}">${S.enviaron.includes(id)?'✔ ':'… '}${esc(nombre(id))}</span>`).join('')||'<span class="chapa">Escaneen el código para entrar</span>'}</div>`;
     }else if(S.fase==='cuenta'){
@@ -608,7 +605,6 @@ function pintarCel(){
   else if(est.juego==='cinco'){
     const mio=est.turno===yo;
     h=`<div class="caja"><div class="preg">${mio?'¡Es tu turno! 👀':'Turno de '+esc(nombre(est.turno))}</div>${est.fase==='listo'?'':'<b>Nombra '+esc(est.preg)+'</b>'}</div>`;
-    if(soy&&!mio&&est.fase==='juzga') h+=`<div class="caja"><b>¿Lo logró?</b><button class="grande verde ${miVoto===est.ronda+'|si'?'activo':''}" data-voto="si">👍 Sí</button><button class="grande rojo ${miVoto===est.ronda+'|no'?'activo':''}" data-voto="no">👎 No</button></div>`;
   }
   else if(est.juego!=='repite') h='<div class="caja"><div class="preg">📺 ¡Miren la tele!</div></div>';
   else if(est.fase==='escribe'){

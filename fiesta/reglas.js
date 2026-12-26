@@ -1,6 +1,6 @@
 /* Lo que se explica al elegir cada juego. Si se cambia un texto, hay que volver a grabar su audio. */
 window.REGLAS={
- "cinco": "Esta es la regla de los cinco segundos. Por turnos, cada jugador tiene solo cinco segundos para nombrar tres cosas. La pregunta aparece cuando empieza el reloj. Al terminar, los demás votan en su celular. Si lo logra, gana un punto. Si no lo logra a tiempo, pierde un punto.",
+ "cinco": "Esta es la regla de los cinco segundos. Jugamos por turnos. En la televisión sale tu nombre, y cuando empiece el reloj, aparece la pregunta. Tienes solo cinco segundos para responder. Si lo logras, ganas un punto. Si no, pierdes un punto. Y luego sigue el siguiente jugador.",
  "repite": "En no repetir es la clave, aparece una pregunta, y cada uno escribe su respuesta con el dedo en el celular. Cuando todos envíen, las respuestas salen en la televisión. Quien no repita gana un punto, y quien repita la respuesta de otro, pierde un punto.",
  "peli": "Vamos con Adivina la película. Van a ver escenas de una película, una por una. Si crees saberla, toca el timbre en tu celular. El primero responde en voz alta. Con la primera imagen ganas tres puntos, con la segunda dos, y después uno.",
  "cancion": "Vamos con Adivina la canción. Van a escuchar solo el comienzo de una canción. Si la reconoces, toca el timbre en tu celular y di el nombre en voz alta. Con cinco segundos ganas tres puntos, con diez, dos, y con quince, uno.",
