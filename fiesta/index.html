@@ -155,10 +155,10 @@ body.sin-mando #barra{display:none}
 
 <script src="https://cdn.jsdelivr.net/npm/mqtt@5.10.1/dist/mqtt.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
-<script src="preguntas.js?v=7"></script>
-<script src="banco2.js?v=7"></script>
-<script src="juegos.js?v=7"></script>
-<script src="reglas.js?v=7"></script>
+<script src="preguntas.js?v=8"></script>
+<script src="banco2.js?v=8"></script>
+<script src="juegos.js?v=8"></script>
+<script src="reglas.js?v=8"></script>
 <script>
 const $=id=>document.getElementById(id);
 const esc=t=>String(t).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
@@ -187,10 +187,19 @@ const ranking=()=>listaJ().map(j=>({...j,total:total(j.id)})).sort((a,b)=>b.tota
 let verPts=false;
 
 const red=mqtt.connect('wss://broker.hivemq.com:8884/mqtt',{reconnectPeriod:2000});
+let aparato=(()=>{try{return localStorage.getItem('gm-aparato')}catch{return ''}})(); if(!aparato){aparato=codigo(10);try{localStorage.setItem('gm-aparato',aparato);}catch{}}
+/* diferencia entre el reloj del celular y el de la tele (se queda con la medida más rápida) */
+let desfase=null, mejorViaje=1e9, medido=0;
+function ajustarHora(d){
+  const ahora=Date.now(), viaje=ahora-d.c;
+  if(ahora-medido>60000) mejorViaje=1e9;
+  if(viaje>=0&&viaje<mejorViaje){ mejorViaje=viaje; medido=ahora; desfase=d.h-(d.c+ahora)/2; }
+}
+if(!ES_TELE&&!ES_CONTROL) setInterval(()=>{ if(red.connected&&!document.hidden) publicar('fiesta/cmd',{t:'ping',aparato,c:Date.now()}); },4000);
 const publicar=(t,d,retain)=>red.publish(RAIZ+t,d===null?'':JSON.stringify(d),{qos:1,retain:!!retain});
 red.on('connect',()=>{
   $('red').style.display='none';
-  red.subscribe([RAIZ+'jugadores/+',RAIZ+'puntos/+',RAIZ+'fiesta/'+(ES_TELE?'cmd':'estado')],{qos:1});
+  red.subscribe([RAIZ+'jugadores/+',RAIZ+'puntos/+',RAIZ+'fiesta/'+(ES_TELE?'cmd':'estado'),...(ES_TELE||ES_CONTROL?[]:[RAIZ+'fiesta/hora/'+aparato])],{qos:1});
 });
 red.on('offline',()=>$('red').style.display='block');
 red.on('message',(t,m)=>{
@@ -206,6 +215,7 @@ red.on('message',(t,m)=>{
     if(d) puntos[p.slice(7)]=d; else delete puntos[p.slice(7)];
     repintar();
   }else if(p==='fiesta/cmd'&&ES_TELE&&d) recibir(d);
+  else if(p==='fiesta/hora/'+aparato&&d) ajustarHora(d);
   else if(p==='fiesta/estado'&&!ES_TELE&&d) llegaEstado(d);
 });
 
@@ -239,7 +249,7 @@ function htmlMando(s){
     else if(s.juego==='imagen') h+=b('mas','',`💡 Pista (${s.img+1} de ${s.nimg})`,'oro');
     else h+=[5,10,15].map(n=>b('tocar',n,`▶ ${n} segundos`,'oro')).join('')+b('parar','','⏹ Parar');
     h+=b('resp','','👀 Mostrar respuesta')+b('sig','','⏭ Siguiente')+'</div>';
-    h+=`<h3>¿Quién adivinó? (+${valor(s)})</h3><div class="fila">`+(listaJ().map(j=>b('gana',j.id,esc(j.nombre),s.ganador===j.id?'activo':'')).join('')||'<span class="nota">Aún no hay participantes</span>')+'</div>';
+    h+=mandoTimbre(s,b);
   }else if(s.juego==='cinco'){
     h+='<h3>Turno de</h3><div class="fila">'+(listaJ().map(j=>b('turno',j.id,esc(j.nombre),j.id===s.turno?'activo':'')).join('')||'<span class="nota">Aún no hay participantes</span>')+'</div><div class="fila">';
     if(s.fase==='listo') h+=b('empezar','','▶ Empezar los 5 segundos','oro');
@@ -257,7 +267,7 @@ function htmlMando(s){
 
 /* ================= TELE: aquí vive el juego ================= */
 const S=Object.assign({juego:'menu',cat:0,preg:'',turno:'',en:[],usadas:{}},leer('gm-fiesta-'+sala)||{});
-Object.assign(S,{intro:false,timbre:[],fuera:[],tally:null,pista:'',conPista:false,regla:0,coronas:{},num:1,votos:{},votaron:[],cartas:{},resultado:null,texto:'',opciones:[],orden:[],impostores:[],secreto:'',dibujo:'',tabla:false,fase:'listo',enviaron:[],rep:[],sumado:false,castigo:false,ronda:Date.now(),fin:0,item:'',img:0,nimg:0,dur:0,ganador:'',quien:'',veredicto:''});
+Object.assign(S,{intro:false,dif:{},timbre:[],fuera:[],tally:null,pista:'',conPista:false,regla:0,coronas:{},num:1,votos:{},votaron:[],cartas:{},resultado:null,texto:'',opciones:[],orden:[],impostores:[],secreto:'',dibujo:'',tabla:false,fase:'listo',enviaron:[],rep:[],sumado:false,castigo:false,ronda:Date.now(),fin:0,item:'',img:0,nimg:0,dur:0,ganador:'',quien:'',veredicto:''});
 let dibujos={}, audio=null, ultimoSeg=0;
 
 function pitar(f,d){
@@ -271,28 +281,43 @@ const SONIDOS={bien:[[660,.12,0],[880,.12,110],[1320,.3,220]],mal:[[160,.35,0],[
   redoble:[...Array(14).keys()].map(i=>[180+i*8,.05,i*55]).concat([[880,.4,800]])};
 const narrador=new Audio();
 function narrar(juego){
-  parar(); narrador.pause(); narrador.src=`audio/${juego}.mp3?v=7`;
+  parar(); narrador.pause(); narrador.src=`audio/${juego}.mp3?v=8`;
   narrador.play().catch(x=>{ if(x.name==='NotAllowedError') $('sonido').textContent='🔇 ¡Toca aquí para el sonido!'; });
 }
 function sonar(n){ for(const [f,d,t] of SONIDOS[n]||[]) setTimeout(()=>pitar(f,d),t); }
 /* ---------- timbre: el primero en tocar responde ---------- */
-const conTimbre=j=>j==='emojis'||j==='canta';   // película, canción e imagen se puntúan a mano
+const conTimbre=j=>esMedia(j)||j==='emojis'||j==='canta';
+let marcas={}, espera=0, desde=0;   // hora (de la tele) en que cada uno tocó
+function limpiarTimbre(){ clearTimeout(espera); espera=0; marcas={}; desde=Date.now(); S.timbre=[]; S.dif={}; }
+function tocaronTimbre(d){
+  if(!conTimbre(S.juego)||d.ronda!==S.ronda||!jugadores[d.id]||S.ganador||S.fase==='resp'||(S.juego==='canta'&&(d.id===S.turno||S.fase==='listo'))||d.id in marcas) return;
+  const ahora=Date.now(), h=Number.isFinite(d.h)&&d.h<=ahora+150&&d.h>ahora-4000?Math.min(d.h,ahora):ahora;
+  if(h<desde-150) return;   // un toque viejo que llegó tarde
+  marcas[d.id]=h;
+  if(S.timbre.length){ S.timbre.push(d.id); S.dif[d.id]=Math.max(0,(h-marcas[S.timbre[0]])/1000); return cambio(); }
+  if(espera) return;
+  parar(); const ronda=S.ronda;
+  espera=setTimeout(()=>{   // se espera un segundo para que lleguen los celulares lentos
+    espera=0;
+    if(S.ronda!==ronda||S.ganador) return;
+    S.timbre=Object.keys(marcas).sort((a,b)=>marcas[a]-marcas[b]);
+    S.dif=Object.fromEntries(S.timbre.map(id=>[id,(marcas[id]-marcas[S.timbre[0]])/1000]));
+    pitar(1000,.2); cambio();
+  },1000);
+}
 const avisoTimbre=()=>{
-  const q=jugadores[S.quien]?esc(nombre(S.quien)):'';
-  if(S.veredicto==='si') return `<div class="fallo bien">✅ ¡Acertaste${q?', '+q:''}!${q?' +'+valor(S):''}</div>`;
-  if(S.veredicto==='no') return `<div class="fallo">❌ Te equivocaste${q?', '+q:''}</div>`+(S.timbre.length?`<div class="timbre">🔔 Sigue: ${esc(nombre(S.timbre[0]))}</div>`:'');
-  if(S.fase==='resp') return '';
-  if(q) return `<div class="timbre">🎤 Responde ${q}</div>`+(S.timbre.length>1?`<div class="chapa">Luego: ${S.timbre.filter(id=>id!==S.quien).slice(0,3).map(id=>esc(nombre(id))).join(' · ')}</div>`:'');
-  return '<div class="chapa">🔔 Toca el timbre en tu celular</div>';
+  if(S.ganador) return `<div class="fallo bien">✅ ¡Acertaste, ${esc(nombre(S.ganador))}! +${valor(S)}</div>`;
+  if(S.fase==='resp'||!S.timbre.length) return '';
+  const [uno,...resto]=S.timbre;
+  return `<div class="timbre">🔔 Primero: ${esc(nombre(uno))}</div>`+(resto.length?`<div class="chapa">Luego: ${resto.slice(0,3).map(id=>`${esc(nombre(id))} (+${(S.dif[id]||0).toFixed(2)} s)`).join(' · ')}</div>`:'');
 };
-const mandoTimbre=(s,b)=>'<h3>¿Quién responde?</h3><div class="fila">'+(listaJ().map(j=>b('quien',j.id,(s.timbre.includes(j.id)?'🔔'+(s.timbre.indexOf(j.id)+1)+' ':'')+esc(j.nombre),s.quien===j.id?'activo':'')).join('')||'<span class="nota">Aún no hay participantes</span>')+
-  '</div><div class="fila">'+b('si','',`✅ Acertó (+${valor(s)})`,'verde')+b('no','','❌ Se equivocó','rojo')+'</div>';
+const mandoTimbre=(s,b)=>`<h3>¿Quién adivinó? (+${valor(s)})</h3><div class="fila">`+(listaJ().filter(j=>!(s.juego==='canta'&&j.id===s.turno)).map(j=>b('gana',j.id,(s.timbre.includes(j.id)?'🔔'+(s.timbre.indexOf(j.id)+1)+' ':'')+esc(j.nombre),s.ganador===j.id||s.timbre[0]===j.id?'activo':'')).join('')||'<span class="nota">Aún no hay participantes</span>')+'</div>'+
+  (s.timbre.length&&!s.ganador?'<div class="fila">'+b('otra','','🔔 Reiniciar timbre')+'</div>':'');
 function celTimbre(s){
   if(s.ganador) return `<div class="caja"><div class="preg">🎉 Adivinó ${esc(nombre(s.ganador))}</div></div>`;
   if(s.fase==='resp') return '<div class="caja"><div class="preg">📺 ¡Miren la tele!</div></div>';
-  if(s.fuera.includes(yo)) return '<div class="caja"><div class="preg">❌ Ya intentaste</div></div>';
   const n=s.timbre.indexOf(yo);
-  if(n>=0) return `<div class="caja"><div class="preg">🔔 ${n?'Vas de '+(n+1)+'º':'¡Responde en voz alta!'}</div></div>`;
+  if(n>=0) return `<div class="caja"><div class="preg">🔔 ${n?'Fuiste '+(n+1)+'º':'¡Fuiste primero!'}</div></div>`;
   return '<button class="timbrazo" data-timbre="1">🔔 ¡Yo sé!</button>';
 }
 /* si algo no cabe en la tele, se encoge todo un poco */
@@ -369,7 +394,7 @@ async function cargar(tipo,archivos){
 function avisoTele(t){ const d=$('red'); d.textContent=t; d.style.display='block'; setTimeout(()=>{ d.style.display='none'; d.textContent='Sin internet. Reconectando…'; },5000); }
 
 function nuevaPregunta(){
-  parar();
+  parar(); limpiarTimbre();
   if(X[S.juego]){
     Object.assign(S,{timbre:[],fuera:[],quien:'',ganador:'',veredicto:'',tally:null,pista:'',cartas:{},votos:{},votaron:[],resultado:null,dibujo:'',ronda:Date.now(),fin:0,castigo:false});
     return X[S.juego].nueva();
@@ -415,36 +440,20 @@ function accion(a,v){
   else if(a==='jugar'){ S.intro=false; narrador.pause(); }
   else if(a==='reglas'){ S.intro=true; S.tabla=false; narrar(S.juego); }
   else if(S.intro&&!['juego','cat'].includes(a)) return;   // primero las reglas
-  else if(X[S.juego]&&a!=='cat'&&!(conTimbre(S.juego)&&['quien','si','no','resp'].includes(a))){
+  else if(X[S.juego]&&a!=='cat'&&!(conTimbre(S.juego)&&['gana','resp','otra'].includes(a))){
     const j=X[S.juego];
     if(a==='sig'){ j.sig?.(); nuevaPregunta(); } else if(j.accion(a,v)===false) return;
   }
-  else if(a==='mas'&&(S.juego==='peli'||S.juego==='imagen')&&S.fase==='ver'&&S.img<S.nimg-1){ S.img++; S.veredicto=''; }
-  else if(a==='tocar'&&S.juego==='cancion'&&[5,10,15].includes(Number(v))){ S.veredicto=''; tocar(Number(v)); }
+  else if(a==='mas'&&(S.juego==='peli'||S.juego==='imagen')&&S.fase==='ver'&&S.img<S.nimg-1){ S.img++; limpiarTimbre(); }
+  else if(a==='tocar'&&S.juego==='cancion'&&[5,10,15].includes(Number(v))){ limpiarTimbre(); tocar(Number(v)); }
   else if(a==='parar') parar();
-  else if(a==='resp'&&(conTimbre(S.juego)||esMedia(S.juego))&&S.item){ S.fase='resp'; S.fin=0; }
-  else if(a==='gana'&&esMedia(S.juego)&&S.item&&!S.ganador&&jugadores[v]){
-    parar(); punto(v,JUEGOS[S.juego],valor(S)); S.quien=S.ganador=v; S.veredicto='si'; S.fase='resp'; S.fin=0; sonar('bien');
+  else if(a==='resp'&&conTimbre(S.juego)&&S.item){ S.fase='resp'; S.fin=0; }
+  else if(a==='gana'&&conTimbre(S.juego)&&S.item&&!S.ganador&&jugadores[v]&&!(S.juego==='canta'&&(v===S.turno||S.fase==='listo'))){
+    parar(); punto(v,JUEGOS[S.juego],valor(S)); S.ganador=v;
+    if(S.juego==='canta'&&jugadores[S.turno]) punto(S.turno,JUEGOS.canta,1);
+    S.fase='resp'; S.fin=0; sonar('bien');
   }
-  else if(a==='quien'&&conTimbre(S.juego)&&jugadores[v]){ S.quien=v; if(!S.ganador) S.veredicto=''; }
-  else if(a==='si'&&conTimbre(S.juego)&&S.item&&!S.ganador){
-    parar();
-    if(jugadores[S.quien]){
-      punto(S.quien,JUEGOS[S.juego],valor(S)); S.ganador=S.quien;
-      if(S.juego==='canta'&&jugadores[S.turno]) punto(S.turno,JUEGOS.canta,1);
-    }
-    S.veredicto='si'; S.fase='resp'; S.fin=0; sonar('bien');
-  }
-  else if(a==='no'&&conTimbre(S.juego)&&S.item&&!S.ganador){
-    parar(); sonar('mal'); S.veredicto='no';
-    if(S.quien&&!S.fuera.includes(S.quien)) S.fuera.push(S.quien);
-    S.timbre=S.timbre.filter(id=>id!==S.quien);
-    cambio(); S.quien=S.timbre[0]||''; return;
-  }
-  else if(a==='cat'){ S.cat=Math.max(0,Number(v)||0); nuevaPregunta(); }
-  else if(a==='sig'){ if(S.juego==='cinco') siguienteTurno(); nuevaPregunta(); }
-  else if(a==='turno'&&jugadores[v]){ S.turno=v; if(S.fase!=='listo') nuevaPregunta(); }
-  else if(a==='empezar'&&S.juego==='cinco'&&S.fase==='listo'){ cuentaAtras('corre'); pitar(880,.15); }
+  else if(a==='otra'&&conTimbre(S.juego)) limpiarTimbre();
   else if((a==='logro'||a==='fallo')&&S.juego==='cinco'&&(S.fase==='corre'||S.fase==='juzga')){
     const bien=a==='logro';
     if(jugadores[S.turno]) punto(S.turno,'5 segundos',bien?1:-1);
@@ -469,13 +478,8 @@ function recibir(d){
     return cambio();
   }
   if(S.intro) return;
-  if(d.t==='timbre'){
-    if(!conTimbre(S.juego)||d.ronda!==S.ronda||!jugadores[d.id]||S.ganador||S.fase==='resp'||S.fuera.includes(d.id)||S.timbre.includes(d.id)||d.id===(S.juego==='canta'?S.turno:'')) return;
-    if(!S.en.includes(d.id)) S.en.push(d.id);
-    S.timbre.push(d.id);
-    if(!S.quien||S.veredicto==='no'){ S.quien=S.timbre[0]; S.veredicto=''; parar(); pitar(1000,.2); }
-    return cambio();
-  }
+  if(d.t==='timbre') return tocaronTimbre(d);
+  if(d.t==='ping') return publicar('fiesta/hora/'+String(d.aparato).replace(/\W/g,''),{c:d.c,h:Date.now()});
   if(['voto','tabu','dibujo','mentira'].includes(d.t)){
     const j=X[S.juego];
     if(j?.recibir&&j.recibir(d)!==false) cambio();
@@ -513,7 +517,7 @@ function pintarTele(){
       else h+=`<div class="reloj" style="font-size:22vh">🎵</div><div class="turno">${S.dur?'¿Cuál es?':'¿Listos para escuchar?'}</div>`;
       if(S.fase==='resp') h+=`<div class="preg" style="font-size:min(7vh,4.4vw)">${esc(f.titulo)}</div>`;
       else h+=`<div class="chapa">Vale ${valor(S)} punto${valor(S)>1?'s':''}${peli?` · imagen ${S.img+1} de ${S.nimg}`:''}</div>`;
-      if(S.ganador) h+=avisoTimbre();
+      h+=avisoTimbre();
     }
   }else{
     const cat=cats()[S.cat];
@@ -561,7 +565,6 @@ async function pixelar(){
 }
 
 /* ================= CELULAR ================= */
-let aparato=texto('gm-aparato'); if(!aparato){aparato=codigo(10);try{localStorage.setItem('gm-aparato',aparato);}catch{}}
 let yo=texto('gm-yo')||'', est=null, recibido=0, ronda=0, trazos=[], trazo=null, enviando=0, saludado=false, entrando='';
 let corrigiendo=false, ultimaFirma='';
 
@@ -588,7 +591,7 @@ function pintarMando(){
     const cat=(est.cats||[])[est.cat]||'';
     r=est.juego==='menu'?'<div class="caja">🎉 Elige un juego</div>':
       `<div class="caja"><div class="cat">${JUEGOS[est.juego]} · ${esc(cat)}</div>`+
-      (esMedia(est.juego)?`<div class="preg">${est.veredicto==='si'?'✅ Acertó':est.veredicto==='no'?'❌ Se equivocó':est.fase==='resp'?'Respuesta en la tele':'Vale '+valor(est)}</div>`:
+      (esMedia(est.juego)?`<div class="preg">${est.ganador?'✅ Adivinó '+esc(nombre(est.ganador)):est.fase==='resp'?'Respuesta en la tele':'Vale '+valor(est)}</div>`:
        `<div class="preg">${esc(est.preg)}</div>`+(est.juego==='cinco'?`<div class="nota">${est.turno?'Turno de '+esc(nombre(est.turno)):''}${est.fase==='corre'?' · ⏱ '+est.seg:''}</div>`:
        `<div class="nota">${est.enviaron.length} de ${est.en.length} enviaron</div>`))+'</div>';
     h=htmlMando(est);
@@ -615,7 +618,7 @@ function pintarCel(){
   else if(est.intro) h=`<div class="caja"><div class="cat">${JUEGOS[est.juego]}</div><div class="preg">👂 Escuchen las reglas en la tele</div></div>`;
   else if(est.juego==='menu') h='<div class="caja">🎉 Ya casi empezamos…</div>';
   else if(X[est.juego]){ h=soy?X[est.juego].cel(est):caja_sin_nombre; pizarra=!!(soy&&X[est.juego].pizarra?.(est)); }
-  else if(esMedia(est.juego)) h=`<div class="caja"><div class="preg">${est.ganador?'🎉 Adivinó '+esc(nombre(est.ganador)):'🗣 Di la respuesta en voz alta'}</div></div>`;
+  else if(esMedia(est.juego)) h=soy?celTimbre(est):caja_sin_nombre;
   else if(est.juego==='cinco'){
     const mio=est.turno===yo;
     h=`<div class="caja"><div class="preg">${mio?'¡Es tu turno! 👀':'Turno de '+esc(nombre(est.turno))}</div>${est.fase==='listo'?'':'<b>Nombra '+esc(est.preg)+'</b>'}</div>`;
@@ -663,7 +666,7 @@ function enviarDibujo(){
 document.addEventListener('click',ev=>{
   const b=ev.target.closest('[data-a],button'); if(!b) return;
   if(b.dataset.voto){ miVoto=est.ronda+'|'+b.dataset.voto; publicar('fiesta/cmd',{t:'voto',id:yo,ronda:est.ronda,v:b.dataset.voto}); ultimoInfo=''; return pintarCel(); }
-  if(b.dataset.timbre){ b.disabled=true; publicar('fiesta/cmd',{t:'timbre',id:yo,ronda:est.ronda}); return; }
+  if(b.dataset.timbre){ const h=desfase===null?undefined:Date.now()+desfase; try{audio=audio||new AudioContext(); audio.resume();}catch{} b.disabled=true; b.textContent='🔔 ¡Enviado!'; navigator.vibrate?.(80); pitar(1000,.15); publicar('fiesta/cmd',{t:'timbre',id:yo,ronda:est.ronda,h}); return; }
   if(b.dataset.mentira){ miVoto=est.ronda+'|m'+b.dataset.mentira; publicar('fiesta/cmd',{t:'mentira',id:yo,ronda:est.ronda,v:b.dataset.mentira}); ultimoInfo=''; return pintarCel(); }
   if(b.dataset.tabu){ publicar('fiesta/cmd',{t:'tabu',id:yo,ronda:est.ronda,v:b.dataset.tabu}); return; }
   if(b.dataset.ui){ verPts=!verPts; return repintar(); }
