@@ -97,8 +97,17 @@ function peligro(j,bs,max=1.2){
   return r;
 }
 
+/* desponchar: un compañero en pie se queda un momentico junto al que está en el piso y lo devuelve al juego con un corazón */
+const SALVA={cerca:1.05,tarda:.7,espera:2.2,veces:1}, salvable=j=>!!j.fuera&&(j.salvadas||0)<SALVA.veces;   // cada quien se puede desponchar una vez
+function rescates(js,dt,t,puede){
+  const r=[]; for(const j of js){ if(!salvable(j)||t-(j.caeT??1e9)<SALVA.espera) continue; let o=null, m=SALVA.cerca; for(const x of js){ if(x.eq!==j.eq||x.fuera||x.rueda||puede&&!puede(x)) continue; const d=Math.hypot(x.x-j.x,x.z-j.z); if(d<m){ m=d; o=x; } }
+    j.salva=o?(j.salva||0)+dt/SALVA.tarda:Math.max(0,(j.salva||0)-dt*2); if(j.salva>=1) r.push([j,o]); }
+  return r;
+}
+function revivir(j){ Object.assign(j,{fuera:0,vidas:1,salva:0,salvadas:(j.salvadas||0)+1,inmune:2,tiene:-1,rueda:0,desc:0,guardia:0,gdesc:0,aturde:0,cargando:0,carga:0,vx:0,vz:0,sale:0}); }
+
 /* ---------- robots ---------- */
-const NIVEL={facil:{ve:.42,ap:.13,pi:1.5,at:.1,es:.45,le:.1},normal:{ve:.3,ap:.075,pi:1,at:.2,es:.68,le:.45},pro:{ve:.2,ap:.04,pi:.6,at:.32,es:.86,le:.85}};
+const NIVEL={facil:{ve:.42,ap:.13,pi:1.5,at:.1,es:.45,le:.1,sa:.12},normal:{ve:.3,ap:.075,pi:1,at:.2,es:.68,le:.45,sa:.22},pro:{ve:.2,ap:.04,pi:.6,at:.32,es:.86,le:.85,sa:.35}};
 /* devuelve lo que haría con los controles: {x,z,rueda,guardia} y si lanza: {tiro:{o,v,p}} */
 function robot(j,c,js,bs,t,M){
   const N=NIVEL[c.nivel]||NIVEL.normal, m={x:0,z:0}; if(j.fuera) return m; const s=j.eq?1:-1;
@@ -113,6 +122,9 @@ function robot(j,c,js,bs,t,M){
     /* va por la pelota libre más cercana de su lado, si ningún compañero está más cerca */
     let mejor=null, md=1e9; for(const b of bs){ if(b.due>=0||b.viva||b.x*s<-.55) continue; const d=Math.hypot(b.x-j.x,b.z-j.z); if(d<md&&!js.some(o=>o!==j&&o.eq===j.eq&&!o.fuera&&o.tiene<0&&Math.hypot(b.x-o.x,b.z-o.z)<d-.3)){ md=d; mejor=b; } }
     if(mejor){ mx=mejor.x+mejor.vx*.25; mz=mejor.z+mejor.vz*.25; }
+    /* de vez en cuando va a desponchar al compañero más cercano */
+    if(t>(c.mira||0)){ c.mira=t+1.5; c.sal=null; let o=null, q=1e9; for(const x of js){ if(x.eq!==j.eq||!salvable(x)||t-(x.caeT??1e9)<SALVA.espera) continue; const d=Math.hypot(x.x-j.x,x.z-j.z); if(d<q){ q=d; o=x; } } if(o&&Math.random()<N.sa&&!js.some(x=>x!==j&&x.eq===j.eq&&!x.fuera&&Math.hypot(x.x-o.x,x.z-o.z)<q-.3)) c.sal=o; }
+    if(c.sal){ if(c.sal.fuera){ mx=c.sal.x; mz=c.sal.z; c.mira=Math.max(c.mira,t+.3); } else c.sal=null; }
     c.apunta=0;
   }else{
     if(!c.apunta){ c.apunta=t+N.pi*(.6+Math.random()*.9); const v=js.filter(o=>o.eq!==j.eq&&!o.fuera&&!o.inmune); c.a=azar(v.length?v:js.filter(o=>o.eq!==j.eq&&!o.fuera))||null; c.zz=(Math.random()-.5)*M.Z*1.4; }
@@ -125,5 +137,5 @@ function robot(j,c,js,bs,t,M){
   if(j.tiene<0){ const v=blanco(j,cara(j.eq),js,2); if(v) j.ang+=giro(Math.atan2(v.z-j.z,v.x-j.x)-j.ang)*.12; }
   return m;
 }
-G.CANCHA={PELOTA,ALCANCE,GUARDIA,RUEDA,ESPERA_RUEDA,ESPERA_GUARDIA,NIVEL,VEL,medidas,pelotas,cara,equipos,reparte,salida,nuevo,pelotasInicio,mover,volar,toca,rebota,lanzar,rapidez,recoger,mano,blanco,peligro,robot,giro,lim};
+G.CANCHA={PELOTA,ALCANCE,GUARDIA,RUEDA,ESPERA_RUEDA,ESPERA_GUARDIA,NIVEL,VEL,medidas,pelotas,cara,equipos,reparte,salida,nuevo,pelotasInicio,mover,volar,toca,rebota,lanzar,rapidez,recoger,mano,blanco,peligro,rescates,revivir,salvable,SALVA,robot,giro,lim};
 })(typeof window==='undefined'?globalThis:window);

@@ -44,16 +44,16 @@ function bufer(a){ return bufs[a]||(bufs[a]=fetch('audio/'+a+'?v=1').then(r=>{ i
 function cambio(){ est={...S,hora:Date.now()}; recibido=Date.now(); pinta(); }
 function pintarCel(){ if(['salida','corre'].includes(S.fase)){ X.ponchados.nueva(); cambio(); } else pinta(); }
 </script>
-<script src="ponchados-cancha.js?v=2"></script>
-<script src="ponchados-mundo.js?v=2"></script>
-<script src="ponchados.js?v=2"></script>
+<script src="ponchados-cancha.js?v=3"></script>
+<script src="ponchados-mundo.js?v=3"></script>
+<script src="ponchados.js?v=3"></script>
 <script>
 try{ const p=localStorage.getItem('gm-muneco'); if(p) S.pers={yo:p}; }catch{}
 function pinta(){
   const c=['salida','corre'].includes(S.fase), fin=S.fase==='fin', J=X.ponchados, r=(S.res||[]).find(r=>r.id==='yo'); $('menu').hidden=c; $('menu').classList.toggle('sobre',fin); if(c) return;
   const v=(k,l,s)=>`<div class="fila">${l.map(([x,t])=>`<button data-${k}="${x}" class="${String(s)===String(x)?'activo':''}">${t}</button>`).join('')}</div>`;
-  $('menu').firstElementChild.innerHTML=(fin&&r?`<h1>${S.gana===2?'🤝 ¡Empate!':r.eq===S.gana?'🏆 ¡Ganó tu equipo!':'💪 Ganaron los '+J.EQ[S.gana].n}</h1><p class="nota">💥 ${r.da} golpes · 🙌 ${r.at} atrapadas${S.mvp==='yo'?' · ⭐ ¡Fuiste la figura!':''}</p>`:'<h1>🏐 Ponchados<br>Gamboa-Mape</h1>')+
-    `<button class="oro" data-ir="1">${fin?'🔁 Otro partido':'🏐 ¡Jugar!'}</button>`+(fin?'<div class="fila"><button data-menu="1">⚙️ Cambiar muñeco o equipos</button></div>':`<div class="fila">${J.EQ.map((q,i)=>`<button data-color="${i}" style="background:${q.c};outline:${(S.elige?.yo||0)===i?'4px solid #ffe27a':'0'}">${(S.elige?.yo||0)===i?'✅ ':''}${q.n}</button>`).join('')}</div>`+J._escoge(S.pers.yo||'')+v('cuantos',[[2,'1 contra 1'],[4,'2 y 2'],[6,'3 y 3'],[10,'5 y 5'],[20,'10 y 10'],[30,'15 y 15']],S.cuantos)+v('nivel',[['facil','🙂 Fácil'],['normal','😎 Normal'],['pro','🔥 Pro']],S.nivel)+`<div class="fila"><button data-musica="1">${S.musica?'🎶 Con música':'🔇 Sin música'}</button></div><p class="nota">Izquierda: moverse. Para lanzar, toca a la persona o el lugar; si dejas el dedo un momento, sale más duro.<br>Sin pelota, 🙌 la atrapa justo cuando llega. 🤸 esquiva. Tres golpes y quedas fuera.</p>`);
+  $('menu').firstElementChild.innerHTML=(fin&&r?`<h1>${S.gana===2?'🤝 ¡Empate!':r.eq===S.gana?'🏆 ¡Ganó tu equipo!':'💪 Ganaron los '+J.EQ[S.gana].n}</h1><p class="nota">💥 ${r.da} golpes · 🙌 ${r.at} atrapadas${r.re?' · 🤝 '+r.re+' salvados':''}${S.mvp==='yo'?' · ⭐ ¡Fuiste la figura!':''}</p>`:'<h1>🏐 Ponchados<br>Gamboa-Mape</h1>')+
+    `<button class="oro" data-ir="1">${fin?'🔁 Otro partido':'🏐 ¡Jugar!'}</button>`+(fin?'<div class="fila"><button data-menu="1">⚙️ Cambiar muñeco o equipos</button></div>':`<div class="fila">${J.EQ.map((q,i)=>`<button data-color="${i}" style="background:${q.c};outline:${(S.elige?.yo||0)===i?'4px solid #ffe27a':'0'}">${(S.elige?.yo||0)===i?'✅ ':''}${q.n}</button>`).join('')}</div>`+J._escoge(S.pers.yo||'')+v('cuantos',[[2,'1 contra 1'],[4,'2 y 2'],[6,'3 y 3'],[10,'5 y 5'],[20,'10 y 10'],[30,'15 y 15']],S.cuantos)+v('nivel',[['facil','🙂 Fácil'],['normal','😎 Normal'],['pro','🔥 Pro']],S.nivel)+`<div class="fila"><button data-musica="1">${S.musica?'🎶 Con música':'🔇 Sin música'}</button></div><p class="nota">Izquierda: moverse. Para lanzar, toca a la persona o el lugar; si dejas el dedo un momento, sale más duro.<br>Sin pelota, 🙌 la atrapa justo cuando llega. 🤸 esquiva. Con tres golpes te ponchan.<br>🤝 Toca a un compañero ponchado y tu muñeco corre a salvarlo: vuelve una vez, con un corazón.${J.PC?'<br>⌨️ Computador: flechas para moverte, ESPACIO lanza y atrapa, X esquiva. Para salvar, acércate al compañero.':''}</p>`);
 }
 let vigia=null; const despierto=async()=>{ try{ vigia=await navigator.wakeLock?.request('screen'); }catch{} };
 $('menu').addEventListener('click',e=>{
