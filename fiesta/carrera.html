@@ -44,21 +44,22 @@ function bufer(a){ return bufs[a]||(bufs[a]=fetch('audio/'+a+'?v=1').then(r=>{ i
 function cambio(){ est={...S,hora:Date.now()}; recibido=Date.now(); pinta(); }
 function pintarCel(){ if(['salida','corre'].includes(S.fase)){ X.carrera.nueva(); cambio(); } else pinta(); }
 </script>
-<script src="carrera-pista.js?v=21"></script>
-<script src="carrera.js?v=21b"></script>
+<script src="carrera-pista.js?v=22"></script>
+<script src="carrera.js?v=22"></script>
 <script>
 const hora=t=>t>=60?Math.floor(t/60)+':'+(t%60).toFixed(1).padStart(4,'0'):t.toFixed(1)+' s';
 function pinta(){
   const c=['salida','corre'].includes(S.fase); $('menu').hidden=c; $('menu').style.display=c?'none':''; if(c) return;
   const i=(S.res||[]).findIndex(r=>r.id==='yo'), facil=X.carrera._facil();
   $('menu').firstElementChild.innerHTML=(S.fase==='fin'?`<h1>${['🥇 ¡Ganaste!','🥈 ¡Segundo!','🥉 ¡Tercero!'][i]||'🏁 Llegaste '+(i+1)+'º'}</h1><div class="res">${S.res.map((r,k)=>`<div class="${r.id==='yo'?'yo':''}" style="--c:${r.color}"><b>${k+1}º</b><span>${esc(r.n)}</span><b>${r.t?hora(r.t):'—'}</b></div>`).join('')}</div>`:'<h1>🏎️ Gran Premio<br>Gamboa-Mape</h1>')+
-    `<button class="oro" data-ir="1">${S.fase==='fin'?'🔁 Otra carrera':'🚦 ¡Correr!'}</button><div class="fila">${[2,3,5].map(n=>`<button data-vueltas="${n}" class="${S.vueltas===n?'activo':''}">${n} vueltas</button>`).join('')}<button data-facil="1" class="${facil?'activo':''}">${facil?'✅':'⬜'} Ayuda</button><button data-musica="1">${S.musica?'🎶':'🔇'}</button></div><p class="nota">Acuesta el celular. Tú contra cinco robots.</p>`;
+    `<button class="oro" data-ir="1">${S.fase==='fin'?'🔁 Otra carrera':'🚦 ¡Correr!'}</button><div class="fila">${[2,3,5].map(n=>`<button data-vueltas="${n}" class="${S.vueltas===n?'activo':''}">${n} vueltas</button>`).join('')}<button data-facil="1" class="${facil?'activo':''}">${facil?'✅':'⬜'} Ayuda</button><button data-guia="1" class="${X.carrera._guia()?'activo':''}">${X.carrera._guia()?'✅':'⬜'} Línea guía</button><button data-musica="1">${S.musica?'🎶':'🔇'}</button></div><div class="fila">${[['facil','🙂 Fácil'],['normal','😎 Normal'],['pro','🔥 Pro']].map(([k,x])=>`<button data-rivales="${k}" class="${S.rivales===k?'activo':''}">${x}</button>`).join('')}</div><p class="nota">Acuesta el celular. Izquierda: girar. Derecha: freno y acelerador.<br>🟡 Suelta el acelerador · 🔴 Frena antes de la curva · Todos llevan el mismo carro.</p>`;
 }
 let vigia=null; const despierto=async()=>{ try{ vigia=await navigator.wakeLock?.request('screen'); }catch{} };
 $('menu').addEventListener('click',e=>{
   const b=e.target.closest('button'); if(!b) return;
   try{ audio=audio||new AudioContext(); audio.resume(); }catch{}
   if(b.dataset.vueltas) S.vueltas=Number(b.dataset.vueltas); else if(b.dataset.musica) S.musica=!S.musica;
+  else if(b.dataset.rivales) S.rivales=b.dataset.rivales;
   else if(b.dataset.ir){ despierto(); document.documentElement.requestFullscreen?.({navigationUI:'hide'}).then(()=>screen.orientation?.lock?.('landscape')).catch(()=>{}); X.carrera.vivo('yo'); X.carrera.accion('empezar'); }
   else return;
   cambio();
