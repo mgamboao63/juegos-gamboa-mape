@@ -44,8 +44,8 @@ function bufer(a){ return bufs[a]||(bufs[a]=fetch('audio/'+a+'?v=1').then(r=>{ i
 function cambio(){ est={...S,hora:Date.now()}; recibido=Date.now(); pinta(); }
 function pintarCel(){ if(['salida','corre'].includes(S.fase)){ X.carrera.nueva(); cambio(); } else pinta(); }
 </script>
-<script src="carrera-pista.js?v=22"></script>
-<script src="carrera.js?v=22"></script>
+<script src="carrera-pista.js?v=23"></script>
+<script src="carrera.js?v=23"></script>
 <script>
 const hora=t=>t>=60?Math.floor(t/60)+':'+(t%60).toFixed(1).padStart(4,'0'):t.toFixed(1)+' s';
 function pinta(){

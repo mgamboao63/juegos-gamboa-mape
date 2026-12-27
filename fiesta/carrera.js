@@ -195,6 +195,9 @@ function crearMundo(lienzo,lujo){
   }
   const confeti=lujo?(()=>{ const n=500,g=new T3.BufferGeometry(),p=new Float32Array(n*3),c=[]; for(let i=0;i<n;i++) c.push(...new T3.Color(COLG[i%7]).toArray()); g.setAttribute('position',new T3.BufferAttribute(p,3)); g.setAttribute('color',new T3.Float32BufferAttribute(c,3)); const m=new T3.Points(g,new T3.PointsMaterial({size:.55,vertexColors:true})); m.visible=false; m.frustumCulled=false; e.add(m); return m; })():null;
   const mira=new T3.Vector3();
+  /* rayitas de viento que pasan al lado: aparecen al ir rápido */
+  const NV=46, VP=new Float32Array(NV*6), gv=new T3.BufferGeometry(), rv=Array.from({length:NV},()=>({d:Math.random()*70,l:0,y:0})); gv.setAttribute('position',new T3.BufferAttribute(VP,3)); for(const r of rv){ const z=Math.random()<.5?-1:1; r.l=z*(5+Math.random()*13); r.y=.5+Math.random()*7; }
+  const rayas=new T3.LineSegments(gv,new T3.LineBasicMaterial({color:'#fff',transparent:true,opacity:0,depthWrite:false})); rayas.frustumCulled=false; e.add(rayas);
   /* humo, polvo y chispas: puntos con tamaño y transparencia propios */
   const NP=lujo?800:360, PP=new Float32Array(NP*3), PC=new Float32Array(NP*4), PT2=new Float32Array(NP), pv=Array.from({length:NP},()=>({v:0})); let pn=0;
   const gp=new T3.BufferGeometry(); gp.setAttribute('position',new T3.BufferAttribute(PP,3)); gp.setAttribute('tinte',new T3.BufferAttribute(PC,4)); gp.setAttribute('tam',new T3.BufferAttribute(PT2,1));
@@ -213,6 +216,8 @@ function crearMundo(lienzo,lujo){
   const CG=['#35e07a','#ffd23b','#ff3348'].map(x=>new T3.Color(x)), qe=new T3.Quaternion(), eu=new T3.Euler(), uno=new T3.Vector3(1,1,1), col0=new T3.Color();
   let an=0, al=0, lentos=0, cuadrosN=0;
   return {e,cam,carro,focos,balas,confeti,publico,
+    viento(v,cam,an,dt){ const f=lim((v-38)/50,0,1); rayas.visible=f>0; if(!f) return; rayas.material.opacity=f*.5; const x=Math.cos(an), z=Math.sin(an), lar=1.5+v*.075;
+      rv.forEach((r,i)=>{ r.d-=v*1.15*dt; if(r.d<-4){ r.d+=70+Math.random()*8; r.l=(Math.random()<.5?-1:1)*(5+Math.random()*13); r.y=.5+Math.random()*7; } const X=cam.position.x-z*r.l, Z=cam.position.z+x*r.l; VP.set([X+x*r.d,r.y,Z+z*r.d,X+x*(r.d+lar),r.y,Z+z*(r.d+lar)],i*6); }); gv.attributes.position.needsUpdate=true; },
     /* ubica un carro y le pone peso: se clava al frenar, se inclina en las curvas y brinca con los golpes */
     poner(v,s,l,rel,fl,t,dt=.016,vel=0,cerca=true){
       const p=en(s,l), ang=-(p.a+rel), fuera=!!(fl&FUERA), d=Math.max(.004,Math.min(.1,dt)); v.g.position.set(p.x,0,p.z); v.g.rotation.y=ang;
@@ -282,8 +287,8 @@ function hablar(tipo,forzar){
 }
 let motor=null, musicaR=null, ruidoB=null;
 /* caja de cambios: el motor sube, cambia y vuelve a subir */
-const CAMBIOS=[0,13,23,34,46,59,72,999];
-function marcha(v){ let m=1; while(v>=CAMBIOS[m]) m++; const a=CAMBIOS[m-1], b=Math.min(CAMBIOS[m],84); return {m,rpm:lim(.42+.58*(v-a)/(b-a)*(m===1?1:1),.3,1)}; }
+const CAMBIOS=[0,14,25,38,52,67,82,999];
+function marcha(v){ let m=1; while(v>=CAMBIOS[m]) m++; const a=CAMBIOS[m-1], b=Math.min(CAMBIOS[m],98); return {m,rpm:lim(.42+.58*(v-a)/(b-a)*(m===1?1:1),.3,1)}; }
 function ruido(){ if(!ruidoB){ ruidoB=audio.createBuffer(1,audio.sampleRate,audio.sampleRate); const d=ruidoB.getChannelData(0); for(let i=0;i<d.length;i++) d[i]=Math.random()*2-1; } const n=audio.createBufferSource(); n.buffer=ruidoB; n.loop=true; return n; }
 function sonidoMotor(v,corre,gas=.8,fl=0){
   if(audio?.state!=='running') return;
@@ -585,10 +590,10 @@ function cuadroCel(){
     mio.cx=k(mio.cx??0,lim(c.ax,-34,18),5);
     /* la cámara mira hacia donde apunta el carro y gira con él; solo en un trompo se queda quieta */
     const base=en(c.s,c.l), loco=c.giro>0||Math.abs(c.rel)>1, rumbo=base.a+(loco?lim(c.rel,-.35,.35):c.rel); mio.ca=mio.ca===undefined?rumbo:mio.ca+Q.giro(rumbo-mio.ca)*Math.min(1,(loco?3:11)*dt); mio.sacude=Math.max(0,(mio.sacude||0)-dt*2.6);
-    const sac=mio.sacude*mio.sacude, tr=(c.fuera&&c.vx>5?.11:c.piano&&c.vx>9?.07:0)+Math.max(0,c.vx-45)*.0009, rz=()=>(Math.random()-.5)*2, lejos=13.2+mio.cx*.075+c.v*.012, an=mio.ca, haciaA=mio.ca+lim(c.w*.07,-.1,.1);
-    cam.position.set(base.x-Math.cos(an)*lejos+rz()*(tr+sac*.75),(alto?7.4:5.6)-mio.cx*.014+rz()*(tr+sac*.6),base.z-Math.sin(an)*lejos+rz()*(tr+sac*.75));
+    const sac=mio.sacude*mio.sacude, tr=(c.fuera&&c.vx>5?.11:c.piano&&c.vx>9?.07:0)+Math.max(0,c.vx-40)*.0013, rz=()=>(Math.random()-.5)*2, pr=Math.min(1.25,c.v/VMAX), lejos=12.4+mio.cx*.085-pr*1.6, an=mio.ca, haciaA=mio.ca+lim(c.w*.07,-.1,.1);
+    cam.position.set(base.x-Math.cos(an)*lejos+rz()*(tr+sac*.75),(alto?6.7:4.9)-pr*(alto?1:.9)-mio.cx*.014+rz()*(tr+sac*.6),base.z-Math.sin(an)*lejos+rz()*(tr+sac*.75));
     cam.lookAt(base.x+Math.cos(haciaA)*18,(alto?-.5:1.5)+mio.cx*.03,base.z+Math.sin(haciaA)*18); cam.rotateZ(lim(-c.ay*.0011,-.05,.05)+rz()*sac*.05);
-    const fov=(alto?72:58)+c.v/VMAX*11+(c.turbo?9:0); cam.fov+=(fov-cam.fov)*Math.min(1,5*dt); cam.updateProjectionMatrix(); W.guiar(verGuia&&!mio.llego?c:null);
+    const fov=(alto?70:56)+pr*pr*(alto?20:27)+(c.turbo?9:0); W.viento(c.v,cam,an,dt); cam.fov+=(fov-cam.fov)*Math.min(1,5*dt); cam.updateProjectionMatrix(); W.guiar(verGuia&&!mio.llego?c:null);
     for(const r of mio.rivales){ if(!r.v3) r.v3=W.carro(r.a); const ver=Math.abs(r.s-c.s)<420||Math.abs(Math.abs(r.s-c.s)-L)<420; r.v3.g.visible=ver; if(ver){ W.poner(r.v3,r.s,r.l,r.rel,r.fl,t,dt,r.v,Math.abs(r.s-c.s)<130); W.etiqueta(r.v3,r.s-c.s>-6&&r.s-c.s<160,.8); } }
     W.balas.forEach((x,i)=>{ const q=mio.balas[i]; x.visible=!!q; if(q){ const p=en(q.s,q.l); x.position.set(p.x,1.3,p.z); } });
     W.cajas(t,mio.cajas); W.dibujar(dt);
@@ -601,7 +606,7 @@ function cuadroCel(){
     q('.velo2').className='velo2 '+(c.giro?'g':c.turbo?'t':c.rebufo?'w':''); }
 }
 let verGuia=(()=>{try{return localStorage.getItem('gm-guia')!=='0'}catch{return true}})();
-let facil=(()=>{try{return localStorage.getItem('gm-facil')==='1'}catch{return false}})();
+let facil=(()=>{try{return localStorage.getItem('gm-facil2')==='1'}catch{return false}})();
 if(SOLO||!ES_TELEVISOR()&&!/^#control/.test(location.hash)){
   requestAnimationFrame(cuadroCel);
   setInterval(()=>{
@@ -614,7 +619,7 @@ if(SOLO||!ES_TELEVISOR()&&!/^#control/.test(location.hash)){
   },60);
   /* pantalla completa y acostada: los navegadores solo lo permiten al tocar un botón */
   document.addEventListener('click',e=>{
-    const f=e.target.closest('[data-facil]'); if(f){ facil=!facil; try{localStorage.setItem('gm-facil',facil?'1':'0');}catch{} if(mio) mio.c.facil=facil; ultimoInfo=''; return pintarCel(); }
+    const f=e.target.closest('[data-facil]'); if(f){ facil=!facil; try{localStorage.setItem('gm-facil2',facil?'1':'0');}catch{} if(mio) mio.c.facil=facil; ultimoInfo=''; return pintarCel(); }
     if(e.target.closest('[data-guia]')){ verGuia=!verGuia; try{localStorage.setItem('gm-guia',verGuia?'1':'0');}catch{} ultimoInfo=''; return pintarCel(); }
     if(e.target.closest('[data-volver]')){ oculto=0; return; }
     if(!e.target.closest('[data-voto="listo"]')) return;
@@ -675,7 +680,7 @@ window.EXTRA.carrera={t:'🏎️ Circuito de velocidad',
     return '<div class="fila">'+b('empezar','',s.fase==='fin'?'🚦 Otra carrera':'🚦 Iniciar carrera','oro grande')+'</div><p class="nota">'+(si?`Listos: ${si}. `:'')+'Arranca sola cuando todos tocan ¡Listo!</p><div class="fila">'+[2,3,5].map(n=>b('vueltas',n,n+' vueltas',s.vueltas===n?'activo':'')).join('')+b('robots','',s.robots?'🤖 Con robots':'🤖 Sin robots',s.robots?'activo':'')+'</div>'+(s.robots?'<p class="nota">Los robots llevan el mismo carro. ¿Qué tan bien manejan?</p><div class="fila">'+[['facil','🙂 Fácil'],['normal','😎 Normal'],['pro','🔥 Pro']].map(([k,x])=>b('rivales',k,x,s.rivales===k?'activo':'')).join('')+'</div>':'');
   },
   cel(s){
-    const a=(s.autos||[]).find(x=>x.id===yo), ayuda=`<button data-facil="1" class="${facil?'activo':''}">${facil?'✅':'⬜'} Ayuda para principiantes</button><span class="nota">Para niños o para quien nunca ha jugado: frena solo y choca menos.</span><button data-guia="1" class="${verGuia?'activo':''}">${verGuia?'✅':'⬜'} Línea guía en la pista</button>`;
+    const a=(s.autos||[]).find(x=>x.id===yo), ayuda=`<button data-facil="1" class="${facil?'activo':''}">${facil?'✅':'⬜'} Ayuda para principiantes</button><span class="nota">Solo para los más pequeños: el carro gira y frena casi solo, pero va más despacio.</span><button data-guia="1" class="${verGuia?'activo':''}">${verGuia?'✅':'⬜'} Línea guía en la pista</button>`;
     if(s.fase==='salida'||s.fase==='corre') return a?(oculto===s.ronda?cajita('<button class="grande oro" data-volver="1">🏎️ Volver a la carrera</button>'):cajita('🏎️ ¡A correr!')):cajita('<div class="preg">📺 Mira la carrera en la tele</div>Entras en la próxima.');
     const listo=(s.listos||[]).includes(yo), i=(s.res||[]).findIndex(r=>r.id===yo);
     return cajita((s.fase==='fin'&&i>=0?`<div class="preg">${['🥇','🥈','🥉'][i]||'🏁'} Llegaste ${i+1}º</div>`:'<div class="preg">🏎️ Circuito de velocidad</div>')+(listo?'<b>✅ Listo. Esperando a los demás…</b>':`<button class="grande verde" data-voto="listo">${s.fase==='fin'?'🔁 ¡Otra carrera!':'✅ ¡Listo!'}</button>`)+'<span class="nota">Acuesta el celular. A la izquierda giras; a la derecha tienes el freno y el acelerador. Letrero amarillo: suelta el acelerador. Letrero rojo: frena antes de entrar.</span>')+cajita(ayuda);

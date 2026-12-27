@@ -36,8 +36,8 @@ function en(s,l=0){
   const f=((s%L)+L)%L*N/L, i=Math.floor(f)%N, t=f-Math.floor(f), p=T[i], q=T[(i+1)%N], a=p.a+giro(q.a-p.a)*t;
   return {x:p.x+(q.x-p.x)*t-Math.sin(a)*l, z:p.z+(q.z-p.z)*t+Math.cos(a)*l, a, k:p.k+(q.k-p.k)*t};
 }
-const VMAX=75, MURO=19, BORDE=13.3;            // velocidad tope, dónde está el muro y dónde acaba el piano
-const MANO=.68;                                  // cuánta curva toma sola la dirección asistida
+const VMAX=88, FUERZA=1010, TIRON=19.5, MURO=19, BORDE=13.3;            // velocidad tope, dónde está el muro y dónde acaba el piano
+const MANO=.25, SOSTEN=.18, ORILLA=.003, PULSO=.6;   // ayudas del timón: solo afinan lo que hace la persona; las curvas no se toman solas
 const EJE=3.4, DEL=1.65, TRA=1.75, INERCIA=3.1, PUNTA=4.4, COLA=-3.3, ANCHO=1.85;
 const parrilla=i=>({s:-9-i*8,l:i%2?4.2:-4.2});
 const nuevo=i=>({...parrilla(i),v:0,vx:0,vy:0,w:0,rel:0,vs:0,vl:0,gas:0,fre:0,vol:0,ax:0,ay:0,turbo:0,escudo:0,giro:0,rebufo:0,golpe:0,corte:0,choque:0,parado:0,fuera:0,piano:0,patina:0,dano:0});
@@ -46,7 +46,7 @@ const lim=(x,a,b)=>x<a?a:x>b?b:x;
 const agarre=v=>32+.0034*v*v;
 
 /* ---------- trazada ideal: calculada aparte (probando qué línea da la vuelta más rápida), un punto cada 20 m ---------- */
-const NUDOS=[/*N*/4.9,5.4,5.8,6.2,6.4,5.1,2,-3.6,-8.9,-9.2,-8.9,-8.1,-8.1,-6.2,-5.8,-8.6,-8.3,-8,-8.2,-9,-9.2,-9.2,-9.1,-8.1,-7.5,-8.4,-9.1,-9.2,-9.2,-9.2,-9.2,-9,-7,-3.3,1.4,5.7,8.4,9.2,9,8.5,8.7,9.1,9.2,7.5,4.3,1.9,1.7,3.3,3.6,5.9,9,9.2,9.2,9.2,7.5,1.7,0.5,-1.7,-5.5,-8.8,-9.2,-8.3,-7.3,-7.8,-9.1,-9.2,-9.2,-9.2,-9.2,-8.1,-6.2,-6.4,-8.5,-9.2,-5.7,2.2,8.3,9.2,8.4,4.5,0.7,-1.3,-1.3,0.3,3,3.6,2.3,1.6,-0.3,-4.8,-9.2,-9.2,-5.7,0.9,7.4,9.2,7,3.5,-0.5,-5.8,-9.2,-8.5,-3.4,0.9,2.1,2.4,2.8,3.4,3.8,4.4/*F*/], PASO=L/N, KL=new Float64Array(N), VEL=new Float64Array(N), VCURVA=new Float64Array(N), LINEA=new Float64Array(N);
+const NUDOS=[/*N*/4.6,4.9,5.1,5.5,5.1,4,1.6,-3.3,-8.8,-9.2,-8.8,-5.7,0.2,4.7,5,1.1,-1.8,-3,-5.4,-8.1,-9.2,-9.2,-9.2,-8.4,-6.4,-5.6,-6,-7.2,-8,-8.7,-9.2,-8.3,-5.5,-1.4,2.9,6.6,8.7,9.2,9,8.5,8.7,9.1,9.2,8.3,6.5,5.6,6.1,5.3,3.9,4.5,5.9,7.2,9.2,9.2,7.6,1.6,-0.9,-2.9,-6.2,-8.9,-9.2,-7.5,-5,-3.3,-2.8,-2.6,-2.7,-2.5,-2.7,-1.5,-1.4,-3.2,-6.4,-8.4,-4.9,2.7,8.1,9.2,8.6,6.2,3,1.4,1.6,2.9,5.6,6,5.3,3.6,0.5,-5.3,-9.2,-8.7,-3.2,3.2,8.4,9.2,5.9,0.8,-2.5,-6.5,-9.2,-8.5,-3.8,0.2,2,2.8,3,3.5,3.9,4.2/*F*/], PASO=L/N, KL=new Float64Array(N), VEL=new Float64Array(N), VCURVA=new Float64Array(N), LINEA=new Float64Array(N);
 function perfil(nudos){
   const m=nudos.length, X=new Float64Array(N), Z=new Float64Array(N), e=5;
   for(let i=0;i<N;i++){ const f=i*m/N, j=Math.floor(f), u=f-j, a=nudos[(j-1+m)%m],b=nudos[j%m],c=nudos[(j+1)%m],d=nudos[(j+2)%m], q=T[i];
@@ -55,7 +55,7 @@ function perfil(nudos){
   for(let i=0;i<N;i++){ const a=(i-e+N)%N,c=(i+e)%N, x1=X[i]-X[a],z1=Z[i]-Z[a],x2=X[c]-X[i],z2=Z[c]-Z[i], l1=Math.hypot(x1,z1), l2=Math.hypot(x2,z2);
     KL[i]=Math.asin(Math.max(-1,Math.min(1,(x1*z2-z1*x2)/(l1*l2))))*2/(l1+l2); const k=Math.abs(KL[i]); VCURVA[i]=VEL[i]=k<.0075?VMAX:Math.min(VMAX,Math.sqrt(27*.93/Math.max(1e-4,k-.0032*.93))); }
   for(let i=N*2-1;i>=0;i--){ const a=i%N,b=(i+1)%N; VEL[a]=Math.min(VEL[a],Math.sqrt(VEL[b]*VEL[b]+2*24*PASO)); }
-  let tt=0; for(let i=0;i<N*2;i++){ const a=i%N,b=(i+1)%N,v=VEL[a]; VEL[b]=Math.min(VEL[b],Math.sqrt(v*v+2*Math.max(.2,Math.min(17,640/Math.max(8,v))-.00147*v*v-.5)*PASO)); if(i>=N) tt+=Math.hypot(X[b]-X[a],Z[b]-Z[a])/v; }
+  let tt=0; for(let i=0;i<N*2;i++){ const a=i%N,b=(i+1)%N,v=VEL[a]; VEL[b]=Math.min(VEL[b],Math.sqrt(v*v+2*Math.max(.2,Math.min(TIRON,FUERZA/Math.max(8,v))-.00147*v*v-.5)*PASO)); if(i>=N) tt+=Math.hypot(X[b]-X[a],Z[b]-Z[a])/v; }
   return tt;
 }
 perfil(NUDOS);
@@ -80,28 +80,31 @@ function paso(c,m,h,op){
   let mg=m.g, gas=m.gas?1:0, fre=m.freno?1:0;
   const suelo=c.vx, vv=Math.max(suelo,0), vel=c.rel+(suelo>4?Math.atan2(c.vy,suelo):0);
   if(facil){ /* principiante: frena y levanta solo antes de las curvas */
-    const v0=vIdeal(c.s+vv*.3), v=v0*(v0>66?.96:.82); if(vv>v*1.05) { fre=1; gas=0; } else if(vv>v) gas=0; }
+    const v0=vIdeal(c.s+vv*.3), v=v0*(v0>VMAX*.88?.8:.7); if(vv>v*1.05) { fre=1; gas=0; } else if(vv>v) gas=0; }
   /* los pedales y el timón tienen recorrido, no son interruptores */
   c.gas+=lim(gas-c.gas,-9*h,5*h); c.fre+=lim(fre-c.fre,-14*h,8*h); c.vol+=(mg-c.vol)*Math.min(1,(Math.abs(mg)>Math.abs(c.vol)?7.5:12)*h);
   const al=Math.abs(c.l); c.fuera=al>BORDE?1:0; c.piano=al>11.3&&!c.fuera?1:0;
   const G=agarre(vv)*(c.fuera?.52:c.piano?.95:1)*(c.giro?.42:1);
   /* adelante y atrás */
   let em=0, fr=0; const mov=Math.min(1,Math.abs(suelo)/3)*Math.sign(suelo);
-  if(suelo>-1) em=c.gas*Math.min(17,640*(1+(op.extra||0))*(c.turbo?1.9:1)/Math.max(8,vv)); else em=c.gas*14;
+  if(suelo>-1) em=c.gas*Math.min(TIRON,FUERZA*(1+(op.extra||0))*(c.turbo?1.9:1)/Math.max(8,vv)); else em=c.gas*14;
   if(c.turbo) em+=6*c.gas;
   if(c.corte) em*=.25;                                             // un golpe duro apaga el motor un momento
   em=Math.min(em,G*.62);                                           // tracción
   if(c.fre>.02){ if(suelo>.6) fr=Math.min(31,G*.9)*c.fre; else{ c.parado+=h; if(c.parado>.35&&suelo>-7) em=-9*c.fre; } } else c.parado=0;
-  const aire=.00147*vv*vv*(c.rebufo?.62:1)*(c.dano?1.04:1), motor=(1-c.gas)*3.6*mov, tierra=(c.fuera?3.5+vv*.24:0)*mov;
+  const aire=.00147*vv*vv*(c.rebufo?.62:1)*(c.dano?1.04:1), motor=(1-c.gas)*3.6*mov, tierra=(c.fuera?3.8+vv*.3:0)*mov;
   const ax=em-fr*Math.min(1,Math.abs(suelo)/1)-aire-.5*mov-motor-tierra;
   /* el peso se va adelante al frenar y atrás al acelerar */
   const pf=lim(.485-(em-fr)*.0042,.36,.63), Cf=G*pf, Cr=G*(1-pf);
   const Ff=Math.sqrt(Math.max(Cf*Cf*.12,Cf*Cf-(fr*.62)**2)), Fr=Math.sqrt(Math.max(Cr*Cr*.12,Cr*Cr-(fr*.38+Math.max(0,em)*.72)**2));
-  /* dirección: lo que gira la persona + una mano ligera que endereza cuando suelta */
-  const quieto=1-Math.min(1,Math.abs(mg)*3), tm=alTimon(vv); let d=c.vol*tm;
-  const ay=op.ayuda??1; d+=EJE*en(c.s+vv*.12).k*(facil?.97:MANO*ay)+lim(-vel*(facil?.6:(.16+.5*quieto)*ay),-tm*.7,tm*.7);
-  /* cerca del borde, sin que nadie gire, busca volver a la pista */
-  d-=Math.sign(c.l)*Math.max(0,al-8)*.006*ay*(mg*c.l>0?.3:1);
+  /* dirección: las curvas las toma la persona. Sin girar, el carro sigue derecho y se sale;
+     solo en plena recta, al soltar, se acomoda suavecito. La ayuda para niños sí sigue la pista */
+  const quieto=1-Math.min(1,Math.abs(mg)*3), tm=alTimon(vv); let d=c.vol*tm*(facil?.5:1);
+  if(facil) d+=EJE*en(c.s+vv*.12).k*.97+lim(-vel*.6,-tm*.7,tm*.7);
+  else{ /* el pulso firme solo existe mientras la persona maneja: si suelta el timón en una curva, a los instantes sigue derecho y se sale */
+    c.pulso=Math.abs(mg)>.1?Math.min(1,(c.pulso||0)+6*h):Math.max(0,(c.pulso||0)-h/PULSO); const A=Math.max(c.pulso,1-Math.abs(k)*260);
+    if(A>0) d+=A*(EJE*en(c.s+vv*.12).k*MANO-lim(vel*(SOSTEN+.5*quieto),-tm*.7,tm*.7)); }
+  d-=Math.sign(c.l)*Math.max(0,al-8)*(facil?.006:ORILLA)*(mg*c.l>0?.3:1);
   if(facil) d+=lim((linea(c.s+vv*.5)-c.l)*.012,-.05,.05)*(1-Math.abs(mg)*.7);
   d=lim(d,-.58,.58); c.dir=d;
   const q=lim((suelo-3)/5,0,1);
@@ -137,7 +140,7 @@ function pared(c){
   const rn=ex*co-ey*si, rt=-(ex*si+ey*co), vt=c.vx*co-c.vy*si, vl=c.vx*si+c.vy*co, vn=(vl+c.w*rn)*z;
   if(vn<=0) return;
   const j=(vn>2?1.28:1)*vn/(1+rn*rn/5.2), des=vt+c.w*rt, jt=-Math.sign(des)*Math.min(.38*j+.02,Math.abs(des)*.4);
-  c.w=lim(c.w+(-z*j*rn+jt*rt)/5.2,-5,5); const f=vn>3&&!c.golpe?1-Math.min(.8,vn*.055):1; if(vn>9&&!c.golpe) c.corte=Math.min(1.4,vn*.06);
+  c.w=lim(c.w+(-z*j*rn+jt*rt)/5.2,-5,5); const f=vn>3&&!c.golpe?1-Math.min(.85,vn*.07):1; if(vn>9&&!c.golpe) c.corte=Math.min(2,vn*.085);
   pistaACarro(c,(vt+jt)*f,vl-z*j);
   if(vn>2.2&&!c.golpe){ c.choque=Math.max(c.choque,vn); c.golpeX=ex; c.golpeY=ey; c.golpe=.25; if(vn>15) c.dano=1; }
 }
@@ -176,17 +179,16 @@ function robot(c,b,t,dt,otros,op){
   b.lado=(b.lado||0)+(quiere-(b.lado||0))*Math.min(1,1.6*dt);
   const meta=lim(linea(c.s+La)*(b.estilo??1)+b.lado+Math.sin(t*.31+b.fase)*.9,-9.8,9.8);
   const er=Math.atan2(meta-c.l,La)-vel, kq=en(c.s+La*.45).k+2*Math.sin(er)/La, G=agarre(v)*(c.fuera?.52:1);
-  /* deshace la mano ligera, porque el robot ya la calcula */
-  const d=EJE*kq+.1*lim(kq*v*v/G,-1.2,1.2)-EJE*en(c.s+v*.12).k*MANO*(op?.ayuda??1)+vel*.16, g=lim(d/alTimon(v),-1,1);
+  const d=EJE*kq+.1*lim(kq*v*v/G,-1.2,1.2)-EJE*en(c.s+v*.12).k*MANO+vel*SOSTEN, g=lim(d/alTimon(v),-1,1);
   /* de vez en cuando se equivoca, como cualquiera */
   if(t>(b.error||4)){ b.error=t+5+Math.random()*12; b.tarde=t+.9; b.mal=Math.random()<.55?1.03+Math.random()*.06:.93; }
   /* todos llevan el mismo carro: en la recta van a fondo. Lo que cambia es qué tan bien toma cada uno las curvas */
-  const vi=vIdeal(c.s+v*.1), vo=vi>70?99:vi*b.nivel*(t<(b.tarde||0)?b.mal:1);
+  const vi=vIdeal(c.s+v*.1), vo=vi>VMAX*.93?199:vi*b.nivel*(t<(b.tarde||0)?b.mal:1);
   mover(c,{g,gas:v<vo?1:0,freno:v>vo*1.035+.4?1:0},dt,op);
 }
 /* qué tan bien manejan los rivales (el carro es idéntico): 1 sería la vuelta perfecta */
 const RIVALES={facil:[.52,.57,.62,.66,.7],normal:[.66,.71,.76,.8,.84],pro:[.84,.88,.91,.94,.97]};
 /* cajas de premio: solo en tres partes de la pista, siempre en recta */
 const PUESTOS=[575,1440,2140], CAJAS=[]; for(const s of PUESTOS) for(const l of [-7.5,-2.5,2.5,7.5]) CAJAS.push({s,l});
-G.PISTA={PUESTOS,perfil,RIVALES,MANO,EJE,alTimon,L,N,MEDIO,MURO,BORDE,LADO:MURO-ANCHO,VMAX,T,LINEA,VEL,VCURVA,KL,PASO,TIEMPO,en,giro,nuevo,parrilla,mover,tropiezo,robot,trompo,vIdeal,linea,ideal,cerca,agarre,CAJAS};
+G.PISTA={PUESTOS,perfil,RIVALES,MANO,SOSTEN,EJE,alTimon,L,N,MEDIO,MURO,BORDE,LADO:MURO-ANCHO,VMAX,T,LINEA,VEL,VCURVA,KL,PASO,TIEMPO,en,giro,nuevo,parrilla,mover,tropiezo,robot,trompo,vIdeal,linea,ideal,cerca,agarre,CAJAS};
 })(typeof window==='undefined'?globalThis:window);
