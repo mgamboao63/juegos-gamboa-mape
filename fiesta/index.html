@@ -231,10 +231,13 @@ body:not(.con-mando) #barra{display:none}
 <script src="juegos.js?v=20"></script>
 <script src="carrera-pista.js?v=23"></script>
 <script src="carrera.js?v=23"></script>
-<script src="ponchados-cancha.js?v=3"></script>
-<script src="ponchados-mundo.js?v=3"></script>
-<script src="ponchados.js?v=3"></script>
-<script src="reglas.js?v=26"></script>
+<script src="ponchados-cancha.js?v=4"></script>
+<script src="ponchados-mundo.js?v=4"></script>
+<script src="ponchados.js?v=4"></script>
+<script src="arena-reglas.js?v=1"></script>
+<script src="arena-mundo.js?v=1"></script>
+<script src="arena.js?v=1"></script>
+<script src="reglas.js?v=27"></script>
 <script>
 const $=id=>document.getElementById(id);
 const esc=t=>String(t).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
@@ -303,7 +306,7 @@ red.on('message',(t,m)=>{
   else if(p==='fiesta/estado'&&!ES_TELE&&d) llegaEstado(d);
 });
 
-const X=window.EXTRA;
+const X=window.EXTRA, ARENAS=window.ARENA_IDS, EN3D=['carrera','ponchados',...ARENAS];
 const JUEGOS={cinco:'⏱ 5 segundos',repite:'🙊 No repetir',cancion:'🎵 Adivina la canción',imagen:'🔍 Adivina la imagen',
   ...Object.fromEntries(Object.entries(X).map(([k,j])=>[k,j.t]))};
 const esMedia=j=>j==='cancion'||j==='imagen';
@@ -402,7 +405,7 @@ async function activarAudio(){
   if(audio?.state==='running') $('sonido').hidden=true;
 }
 function nivelFondo(){
-  if(!S.musica||['cancion','canta'].includes(S.juego)&&!S.intro||(S.juego==='bomba'&&S.fase==='corre')||(['carrera','ponchados'].includes(S.juego)&&['salida','corre'].includes(S.fase))) return 0;
+  if(!S.musica||['cancion','canta'].includes(S.juego)&&!S.intro||(S.juego==='bomba'&&S.fase==='corre')||(EN3D.includes(S.juego)&&['salida','corre'].includes(S.fase))) return 0;
   if(!narrador.paused||S.fase==='lee') return .025;
   return S.juego==='menu'?.2:S.fase==='corre'?.06:.1;
 }
@@ -689,7 +692,7 @@ let verJuegos=false;
 function pintarTira(){
   const l=listaJ(), votan=S.fase==='voto'||S.juego==='banderas'&&S.fase==='corre'?S.votaron:S.juego==='repite'?S.enviaron:[], conTurno=S.juego==='cinco'||(X[S.juego]&&!conTimbre(S.juego)&&['tabu','mimica','bomba','verdades'].includes(S.juego))||S.juego==='canta';
   const t=$('tira'); t.classList.toggle('muchas',l.length>8);
-  const h=S.juego==='menu'||S.tabla||['carrera','ponchados'].includes(S.juego)&&!S.intro?'':l.map(j=>`<div class="${votan.includes(j.id)?'listo':conTurno&&S.turno===j.id?'toca':''}">${cara(j.id)}${esc(j.nombre)} <b>${total(j.id)}</b></div>`).join('');
+  const h=S.juego==='menu'||S.tabla||EN3D.includes(S.juego)&&!S.intro?'':l.map(j=>`<div class="${votan.includes(j.id)?'listo':conTurno&&S.turno===j.id?'toca':''}">${cara(j.id)}${esc(j.nombre)} <b>${total(j.id)}</b></div>`).join('');
   if(t.dataset.h!==h){ t.dataset.h=h; t.innerHTML=h; }
 }
 function pintarTele(){
@@ -739,7 +742,7 @@ function pintarTele(){
   e.innerHTML=h;
   const menu=S.juego==='menu';
   document.body.classList.toggle('menu-tv',menu&&!S.tabla);
-  $('qrc').hidden=S.tabla||!(menu||!S.intro&&['impostor','banderas','carrera','ponchados'].includes(S.juego)&&S.fase==='listo'||S.juego==='repite'&&!S.en.length);
+  $('qrc').hidden=S.tabla||!(menu||!S.intro&&['impostor','banderas',...EN3D].includes(S.juego)&&S.fase==='listo'||S.juego==='repite'&&!S.en.length);
   pintarTira();
   $('barra').innerHTML=htmlMando({...S,cats:cats()});
   if($('pixel')) pixelar();
@@ -788,7 +791,7 @@ function pintarMando(){
   let r='<div class="caja">📺 Esperando la tele…<br><span class="nota">Abre el juego en el computador y déjalo a la vista.</span></div>', h='';
   if(viva){
     const cat=est.real||(est.cats||[])[est.cat]||'', j=est.juego;
-    const que=est.intro?'Escuchando las reglas':esMedia(j)?(est.ganador?'✅ Adivinó '+esc(nombre(est.ganador)):'Vale '+valor(est)):j==='carrera'?({salida:'🚦 Arrancando',corre:'🏎️ En carrera',fin:'🏁 Terminó'}[est.fase]||est.vueltas+' vueltas'):j==='ponchados'?({salida:'🏐 Presentando equipos',corre:'🏐 En partido',fin:'🏁 Terminó'}[est.fase]||'Equipos parejos'):j==='banderas'?(est.fase==='corre'?`Bandera ${est.paso+1} de 5 · ⏱ ${est.seg}`:'5 banderas'):
+    const que=est.intro?'Escuchando las reglas':esMedia(j)?(est.ganador?'✅ Adivinó '+esc(nombre(est.ganador)):'Vale '+valor(est)):j==='carrera'?({salida:'🚦 Arrancando',corre:'🏎️ En carrera',fin:'🏁 Terminó'}[est.fase]||est.vueltas+' vueltas'):j==='ponchados'?({salida:'🏐 Presentando equipos',corre:'🏐 En partido',fin:'🏁 Terminó'}[est.fase]||'Equipos parejos'):ARENAS.includes(j)?({salida:'🚦 Arrancando',corre:'🏆 En juego',fin:'🏁 Terminó'}[est.fase]||'Hasta 30 jugadores'):j==='banderas'?(est.fase==='corre'?`Bandera ${est.paso+1} de 5 · ⏱ ${est.seg}`:'5 banderas'):
       j==='prefiero'?est.opciones.map(esc).join(' o '):j==='emojis'?est.texto.replace(/\{(\w+)\}/g,(m,k)=>window.ICONOS?.[k]||m):X[j]?esc(['impostor','tabu','mimica'].includes(j)?'':est.texto):esc(est.preg);
     const suya=claveVista&&claveVista.ronda===est.ronda&&claveVista.r;
     r=j==='menu'?'<div class="caja">🎉 Elige un juego</div>':

@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>Competencias Gamboa-Mape</title>
+<meta name="description" content="Seis competencias en 3D: obstáculos, rey de la plataforma, pisos que se caen, guerra de colores, captura la bandera y fútbol con carros.">
+<meta name="theme-color" content="#150f3f">
+<meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🏆</text></svg>">
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;700;800&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box}[hidden]{display:none!important}
+html,body{margin:0;height:100%;overscroll-behavior:none}
+body{font-family:"Baloo 2",system-ui,sans-serif;color:#fff;background:radial-gradient(circle at 20% 0,#4a2a9c,#150f3f 60%);overflow:hidden}
+button{font:inherit;color:#fff;background:#ffffff22;border:0;border-radius:16px;padding:10px 18px;font-weight:700;cursor:pointer}
+#menu{position:fixed;inset:0;overflow:auto;display:flex;padding:max(16px,env(safe-area-inset-top)) max(18px,env(safe-area-inset-right)) max(16px,env(safe-area-inset-bottom)) max(18px,env(safe-area-inset-left))}
+#menu>div{margin:auto;width:min(620px,100%);display:flex;flex-direction:column;gap:12px;align-items:center;text-align:center}
+h1{margin:0;font-size:clamp(28px,7vmin,46px);line-height:1.05}
+.oro{background:#ffd86b;color:#2a1500;font-size:26px;padding:12px 40px;box-shadow:0 6px 0 #c79a2a}
+.fila{display:flex;gap:8px;flex-wrap:wrap;justify-content:center}
+.juegos{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:9px;width:100%}.juegos button{padding:12px 8px;font-size:18px;line-height:1.15}.juegos b{display:block;font-size:34px;line-height:1.1}
+.activo{background:#ffd86b;color:#2a1500}
+.nota{opacity:.85;font-size:15px;line-height:1.3;margin:0}
+#menu.sobre{background:linear-gradient(#150f3f00,#150f3fd8 55%)}#menu.sobre>div{margin:auto auto 0}body:has(#menu.sobre){background:#20194d}#menu{z-index:9}
+.res{width:100%;display:flex;flex-direction:column;gap:5px}
+.res div{display:flex;gap:10px;align-items:center;background:#120c38c0;border-radius:10px;padding:2px 12px;border-left:7px solid var(--c);font-weight:700}
+.res div.yo{background:#ffd86b;color:#2a1500}.res span{flex:1;text-align:left}
+@media (orientation:landscape) and (max-height:480px){#menu>div{gap:7px}h1{font-size:26px}.oro{font-size:21px;padding:8px 34px}.nota{font-size:13px}.juegos{grid-template-columns:repeat(3,1fr)}.juegos b{font-size:24px}.juegos button{font-size:15px;padding:7px}}
+</style>
+</head>
+<body>
+<div id="menu"><div></div></div>
+<script>
+/* Un solo jugador: esta página hace de tele y de celular a la vez, sin conexión con la sala de la familia. */
+window.SOLO=true; window.PREGUNTAS={}; window.EXTRA={};
+const $=id=>document.getElementById(id), esc=t=>String(t).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const RAIZ='', X=window.EXTRA, jugadores={yo:{nombre:'Tú'}}, fotos={}, yo='yo', cara=()=>'🏆', nombre=()=>'Tú', punto=()=>{}, avisoTele=()=>{};
+const S={juego:'',intro:null,tabla:false,ronda:0,musica:true,en:['yo'],cuantos:10};
+let est=null, recibido=0, desfase=0, ultimoInfo='', audio=null, bufs={};
+const red={connected:true,publish(t,m){ const d=JSON.parse(m), J=X[S.juego]; if(t==='fiesta/auto') J?.deCelular(d); else if(t==='fiesta/pista') J?.deTele(d); }};
+function pitar(f,d){ if(audio?.state!=='running') return; const o=audio.createOscillator(), g=audio.createGain(), t=audio.currentTime; o.type='square'; o.frequency.value=f; g.gain.setValueAtTime(.09,t); g.gain.exponentialRampToValueAtTime(.001,t+d); o.connect(g).connect(audio.destination); o.start(t); o.stop(t+d); }
+function sonar(){ [523,659,784,1047].forEach((f,i)=>setTimeout(()=>pitar(f,.16),i*120)); }
+function bufer(a){ return bufs[a]||(bufs[a]=fetch('audio/'+a+'?v=1').then(r=>{ if(!r.ok) throw 0; return r.arrayBuffer(); }).then(d=>new OfflineAudioContext(1,1,44100).decodeAudioData(d)).catch(()=>{ delete bufs[a]; return null; })); }
+function cambio(){ est={...S,hora:Date.now()}; recibido=Date.now(); pinta(); }
+function pintarCel(){ if(['salida','corre'].includes(S.fase)&&X[S.juego]){ X[S.juego].nueva(); cambio(); } else pinta(); }
+</script>
+<script src="ponchados-cancha.js?v=4"></script>
+<script src="ponchados-mundo.js?v=4"></script>
+<script src="ponchados.js?v=4"></script>
+<script src="arena-reglas.js?v=1"></script>
+<script src="arena-mundo.js?v=1"></script>
+<script src="arena.js?v=1"></script>
+<script>
+try{ const p=localStorage.getItem('gm-muneco'); if(p) S.pers={yo:p}; }catch{}
+const JU=ARENA.JUEGOS, IDS=ARENA_IDS, PC=X.ponchados.PC, ir=id=>{ S.juego=id; S.gente=[]; S.fase='listo'; if(id){ X[id].nueva(); X[id]._solo(); } try{ history.replaceState(null,'',id?'#'+id:location.pathname); }catch{} };
+function pinta(){
+  const D=JU[S.juego], J=X.ponchados, c=!!D&&['salida','corre'].includes(S.fase), fin=!!D&&S.fase==='fin', i=(S.res||[]).findIndex(r=>r.id==='yo'), r=fin&&S.res[i]; $('menu').hidden=c; $('menu').classList.toggle('sobre',fin); if(c) return;
+  const v=(k,l,s)=>`<div class="fila">${l.map(([x,t])=>`<button data-${k}="${x}" class="${String(s)===String(x)?'activo':''}">${t}</button>`).join('')}</div>`, el=S.elige?.yo||0;
+  $('menu').firstElementChild.innerHTML=!D?`<h1>🏆 Competencias<br>Gamboa-Mape</h1><div class="juegos">${IDS.map(k=>`<button data-juego="${k}"><b>${JU[k].i}</b>${JU[k].t.replace(/^\S+ /,'')}</button>`).join('')}</div><p class="nota">Escoge un juego y practica contra los robots.</p>`:
+    (fin&&r?`<h1>${D.equipos?(S.gana===2?'🤝 ¡Empate!':r.eq===S.gana?'🏆 ¡Ganó tu equipo!':'💪 Ganaron los '+J.EQ[S.gana].n)+` ${S.goles.join(' a ')}`:i?`${['🥇','🥈','🥉'][i]||'💪'} Quedaste de ${i+1}º`:'🏆 ¡Ganaste!'}</h1>`+(D.equipos?`<p class="nota">${r.d}${S.mvp==='yo'?' · ⭐ ¡Fuiste la figura!':''}</p>`:`<div class="res">${S.res.slice(0,3).map((q,k)=>`<div class="${q.id==='yo'?'yo':''}" style="--c:${q.color}">${k+1} <span>${esc(q.n)}</span>${q.d}</div>`).join('')}</div>`):`<h1>${D.t}</h1><p class="nota">${D.pista}</p>`)+
+    `<button class="oro" data-ir="1">${fin?'🔁 Otra vez':D.i+' ¡Jugar!'}</button><div class="fila">${fin?'<button data-menu="1">⚙️ Cambiar opciones</button>':''}<button data-juego="">🏆 Otro juego</button></div>`+(fin?'':(D.equipos?`<div class="fila">${J.EQ.map((q,k)=>`<button data-color="${k}" style="background:${q.c};outline:${el===k?'4px solid #ffe27a':'0'}">${el===k?'✅ ':''}${q.n}</button>`).join('')}</div>`:'')+J._escoge(S.pers.yo||'')+v('cuantos',D.equipos?[[2,'1 contra 1'],[4,'2 y 2'],[6,'3 y 3'],[10,'5 y 5'],[20,'10 y 10'],[30,'15 y 15']]:[2,4,6,10,20,30].map(n=>[n,n+' en total']),S.cuantos)+v('nivel',[['facil','🙂 Fácil'],['normal','😎 Normal'],['pro','🔥 Pro']],S.nivel)+`<div class="fila"><button data-musica="1">${S.musica?'🎶 Con música':'🔇 Sin música'}</button></div><p class="nota">${PC?`⌨️ Flechas para moverte · ESPACIO: ${D.boton.t.toLowerCase()}`:`Pulgar izquierdo: moverte · ${D.boton.i} botón grande: ${D.boton.t.toLowerCase()}`}</p>`);
+}
+let vigia=null; const despierto=async()=>{ try{ vigia=await navigator.wakeLock?.request('screen'); }catch{} };
+$('menu').addEventListener('click',e=>{
+  const b=e.target.closest('button'); if(!b) return; const d=b.dataset;
+  try{ audio=audio||new AudioContext(); audio.resume(); }catch{}
+  if(d.juego!==undefined){ ir(d.juego); $('menu').scrollTop=0; } else if(d.musica) S.musica=!S.musica; else if(d.cuantos) S.cuantos=Number(d.cuantos); else if(d.nivel) S.nivel=d.nivel; else if(d.color) S.elige={yo:Number(d.color)};
+  else if(d.per){ S.pers={yo:d.per.slice(2)}; try{ localStorage.setItem('gm-muneco',S.pers.yo); }catch{} }
+  else if(d.menu) X[S.juego].nueva();
+  else if(d.ir){ despierto(); if(!PC) document.documentElement.requestFullscreen?.({navigationUI:'hide'}).then(()=>screen.orientation?.lock?.('landscape')).catch(()=>{}); X.ponchados.vivo('yo'); X[S.juego].accion('empezar'); }
+  else return;
+  cambio();
+});
+document.addEventListener('visibilitychange',()=>{ if(!audio) return; document.hidden?audio.suspend():audio.resume(); });
+setInterval(()=>recibido=Date.now(),5000);
+S.pers=S.pers||{}; const h0=location.hash.slice(1); ir(JU[h0]?h0:''); cambio();
+</script>
+</body>
+</html>

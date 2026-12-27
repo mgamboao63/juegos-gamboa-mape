@@ -445,6 +445,7 @@ window.EXTRA.ponchados={t:'🏐 Ponchados',
     return cajita((s.fase==='fin'&&r?`<div class="preg">${s.gana===2?'🤝 ¡Empate!':r.eq===s.gana?'🏆 ¡Ganó tu equipo!':'💪 ¡Casi! La próxima es tuya'}</div><span>💥 ${r.da} golpes · 🙌 ${r.at} atrapadas · <b>+${r.pts}</b></span>`:'<div class="preg">🏐 Ponchados</div>')+(listo?'<b>✅ Listo. Esperando a los demás…</b>':`<button class="grande verde" data-voto="listo">${s.fase==='fin'?'🔁 ¡Otro partido!':'✅ ¡Listo!'}</button>`))+cajita('<b>Escoge tu equipo</b>'+colores(s))+cajita('<b>Escoge tu muñeco</b>'+escoge(p,otros,'data-voto')+'<span class="nota">Izquierda: moverse. Para lanzar, toca a la persona o el lugar; si dejas el dedo un momento, sale más duro. Sin pelota, 🙌 atrapa. 🤸 esquiva. 🤝 Toca a un compañero ponchado para salvarlo: vuelve una vez, con un corazón.'+(PC?'<br>⌨️ En computador: flechas para moverte, ESPACIO lanza y atrapa, X esquiva. Para salvar, acércate al compañero.':'')+'</span>');
   },
   _solo(){ caja=Object.assign(document.createElement('div'),{innerHTML:'<div class="cuenta"></div><div class="rotulo"></div>'}); voces(); activa=true; ult=performance.now(); requestAnimationFrame(cuadroTv); abrirGuante(); },
+  _kit:{son,soplo,tono,musica,grita:publicoGrita,conectados,vive:id=>vivos[id]=Date.now(),cuentaCupos,huecos,colores,escoge,repetidos,carita,mezcla,mmss,ROBOTS},
   _escoge:sel=>escoge(sel,[],'data-per'), _tv:()=>tv, _mio:()=>mio, _mu:()=>mu||mundo, _aprieta:o=>aprieta(o), _objetivo:(x,y)=>objetivo(x,y), _suelta:()=>suelta(), PERS, EQ, LISTA, PC
 };
 })();

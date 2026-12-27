@@ -44,9 +44,9 @@ function bufer(a){ return bufs[a]||(bufs[a]=fetch('audio/'+a+'?v=1').then(r=>{ i
 function cambio(){ est={...S,hora:Date.now()}; recibido=Date.now(); pinta(); }
 function pintarCel(){ if(['salida','corre'].includes(S.fase)){ X.ponchados.nueva(); cambio(); } else pinta(); }
 </script>
-<script src="ponchados-cancha.js?v=3"></script>
-<script src="ponchados-mundo.js?v=3"></script>
-<script src="ponchados.js?v=3"></script>
+<script src="ponchados-cancha.js?v=4"></script>
+<script src="ponchados-mundo.js?v=4"></script>
+<script src="ponchados.js?v=4"></script>
 <script>
 try{ const p=localStorage.getItem('gm-muneco'); if(p) S.pers={yo:p}; }catch{}
 function pinta(){
