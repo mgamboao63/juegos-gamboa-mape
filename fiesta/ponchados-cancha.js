@@ -6,14 +6,20 @@ const lim=(x,a,b)=>x<a?a:x>b?b:x, giro=a=>Math.atan2(Math.sin(a),Math.cos(a)), a
 const PELOTA=.14, GRAV=9.4, AIRE=.007, ALCANCE=.95;            // radio, gravedad, freno del aire y qué tan lejos se recoge
 const VEL=5.3, VEL_CON=4.8, VEL_CARGA=3.1, RUEDA=.62, VEL_RUEDA=8.6, ESPERA_RUEDA=2.2, GUARDIA=.5, ESPERA_GUARDIA=1.1;
 /* la cancha crece con la cantidad de gente */
-const medidas=n=>({X:n>10?9.2:n>6?8:7, Z:n>10?6.4:n>6?5.2:4.3});
-const pelotas=n=>lim(Math.ceil(n/2)+1,3,8);
+const medidas=n=>({X:n>22?10:n>15?9.6:n>10?9.2:n>6?8:7, Z:n>22?8.4:n>15?7.4:n>10?6.4:n>6?5.2:4.3});
+const pelotas=n=>lim(Math.ceil(n/2)+1,3,n>22?13:n>15?10:8);
 const cara=eq=>eq?Math.PI:0;                                    // hacia dónde mira cada equipo (ángulo: 0 = +x)
 
 /* reparte la gente al azar en dos equipos: iguales si son pares; si son impares, la diferencia es de uno */
 function equipos(ids){
   const l=ids.slice(); for(let i=l.length-1;i>0;i--){ const j=Math.floor(Math.random()*(i+1)); [l[i],l[j]]=[l[j],l[i]]; }
   const mas=Math.random()<.5?0:1; return l.map((id,i)=>({id,eq:(i+mas)%2}));
+}
+/* respeta el color que cada quien eligió (en orden) mientras haya puesto; los demás completan donde falte */
+function reparte(ids,elige){
+  const max=Math.ceil(ids.length/2), c=[0,0], eq={}; for(const id of Object.keys(elige)){ if(!ids.includes(id)||elige[id]!==0&&elige[id]!==1) continue; let q=elige[id]; if(c[q]>=max) q=1-q; eq[id]=q; c[q]++; }
+  for(const {id} of equipos(ids)) if(eq[id]===undefined){ const q=c[0]===c[1]?(Math.random()<.5?0:1):c[0]<c[1]?0:1; eq[id]=q; c[q]++; }
+  return ids.map(id=>({id,eq:eq[id]}));
 }
 function salida(eq,i,n,M){ const z=n<2?0:-M.Z*.72+M.Z*1.44*i/(n-1); return {x:(eq?1:-1)*(M.X-1),z}; }
 const nuevo=(eq,i,n,M,vidas)=>({eq,...salida(eq,i,n,M),vx:0,vz:0,ang:cara(eq),vidas,fuera:0,tiene:-1,rueda:0,rz:0,rx:0,desc:0,guardia:0,gdesc:0,inmune:0,aturde:0,carga:0,cargando:0,desde:0});
@@ -119,5 +125,5 @@ function robot(j,c,js,bs,t,M){
   if(j.tiene<0){ const v=blanco(j,cara(j.eq),js,2); if(v) j.ang+=giro(Math.atan2(v.z-j.z,v.x-j.x)-j.ang)*.12; }
   return m;
 }
-G.CANCHA={PELOTA,ALCANCE,GUARDIA,RUEDA,ESPERA_RUEDA,ESPERA_GUARDIA,NIVEL,VEL,medidas,pelotas,cara,equipos,salida,nuevo,pelotasInicio,mover,volar,toca,rebota,lanzar,rapidez,recoger,mano,blanco,peligro,robot,giro,lim};
+G.CANCHA={PELOTA,ALCANCE,GUARDIA,RUEDA,ESPERA_RUEDA,ESPERA_GUARDIA,NIVEL,VEL,medidas,pelotas,cara,equipos,reparte,salida,nuevo,pelotasInicio,mover,volar,toca,rebota,lanzar,rapidez,recoger,mano,blanco,peligro,robot,giro,lim};
 })(typeof window==='undefined'?globalThis:window);

@@ -67,7 +67,7 @@ function crear(lienzo,lujo){
   const cuero=tex(256,128,c=>{ c.fillStyle='#ffd23f'; c.fillRect(0,0,256,128); c.fillStyle='#ff5a36'; for(let i=0;i<4;i++) c.fillRect(i*64,0,32,128); c.fillStyle='#fff'; for(let i=0;i<8;i++) c.fillRect(i*32-2,0,4,128); c.fillRect(0,60,256,7); });
   const sombraT=tex(64,64,c=>{ const g=c.createRadialGradient(32,32,2,32,32,31); g.addColorStop(0,'#000000a0'); g.addColorStop(1,'#00000000'); c.fillStyle=g; c.fillRect(0,0,64,64); });
   const sombra=(s,o=.8)=>{ const m=new T.Mesh(new T.PlaneGeometry(s,s),new T.MeshBasicMaterial({map:sombraT,transparent:true,opacity:o,depthWrite:false})); m.rotation.x=-Math.PI/2; m.position.y=.012; m.renderOrder=1; return m; };
-  const bolas=Array.from({length:8},()=>{ const g=new T.Mesh(new T.SphereGeometry(C.PELOTA,20,14),lam({map:cuero,emissive:col('#50200a'),emissiveIntensity:.5})); g.castShadow=lujo; g.visible=false; const s=sombra(.5,.9), n=9, geo=new T.BufferGeometry(); s.visible=false; geo.setAttribute('position',new T.Float32BufferAttribute(new Float32Array(n*6),3)); geo.setAttribute('color',new T.Float32BufferAttribute(new Float32Array(n*6),3)); const id=[]; for(let i=0;i<n-1;i++){ const b=i*2; id.push(b,b+1,b+2,b+1,b+3,b+2); } geo.setIndex(id);
+  const bolas=Array.from({length:13},()=>{ const g=new T.Mesh(new T.SphereGeometry(C.PELOTA,20,14),lam({map:cuero,emissive:col('#50200a'),emissiveIntensity:.5})); g.castShadow=lujo; g.visible=false; const s=sombra(.5,.9), n=9, geo=new T.BufferGeometry(); s.visible=false; geo.setAttribute('position',new T.Float32BufferAttribute(new Float32Array(n*6),3)); geo.setAttribute('color',new T.Float32BufferAttribute(new Float32Array(n*6),3)); const id=[]; for(let i=0;i<n-1;i++){ const b=i*2; id.push(b,b+1,b+2,b+1,b+3,b+2); } geo.setIndex(id);
     const est=new T.Mesh(geo,new T.MeshBasicMaterial({vertexColors:true,transparent:true,blending:T.AdditiveBlending,depthWrite:false,side:T.DoubleSide,fog:false})); est.frustumCulled=false; est.visible=false; e.add(g,s,est); return {g,s,est,ras:[],off:new T.Vector3(),ant:new T.Vector3()}; });
   const v1=new T.Vector3(), v2=new T.Vector3(), v3=new T.Vector3(), q1=new T.Quaternion(), q2=new T.Quaternion(), Y=new T.Vector3(0,1,0);
   /* p = dónde está; viva = va lanzada (deja estela); eq = color de la estela */
@@ -93,7 +93,7 @@ function crear(lienzo,lujo){
   const yoAro=new T.Mesh(new T.RingGeometry(.48,.56,30),new T.MeshBasicMaterial({color:'#7dff9a',transparent:true,opacity:.85,depthWrite:false})); yoAro.rotation.x=-Math.PI/2; yoAro.position.y=.03; yoAro.renderOrder=2; yoAro.visible=false; e.add(yoAro);
 
   /* ---------- muñecos ---------- */
-  const vivos=new Set(), aroG=new T.RingGeometry(.36,.45,26), aroM=EQ.map(q=>new T.MeshBasicMaterial({color:col(q.c),transparent:true,opacity:.85,depthWrite:false}));
+  const marco=new T.Frustum(), bola3=new T.Sphere(), mvp=new T.Matrix4(), vivos=new Set(), aroG=new T.RingGeometry(.36,.45,26), aroM=EQ.map(q=>new T.MeshBasicMaterial({color:col(q.c),transparent:true,opacity:.85,depthWrite:false}));
   function muneco(a){
     const m={a,g:new T.Group(),listo:false,ang:C.cara(a.eq),cad:0,cola:{b:null,a:null},ev:null,evT:0,lean:0,leanV:0,ldir:0,guar:0,caido:0}, eti=new T.Sprite(new T.SpriteMaterial({transparent:true,depthTest:false,fog:false})); m.g.add(m.s=sombra(1.15,.75)); const ar=m.aro=new T.Mesh(aroG,aroM[a.eq]); ar.rotation.x=-Math.PI/2; ar.position.y=.02; ar.renderOrder=1; m.g.add(ar); eti.renderOrder=5; m.g.add(eti); m.eti=eti; e.add(m.g); vivos.add(m);
     Promise.all([cargarBase(),leer(a.per).catch(()=>leer('aj'))]).then(([mov,g])=>{
@@ -108,7 +108,7 @@ function crear(lienzo,lujo){
   function etiqueta(m,vidas,ver,escala=1){
     m.eti.visible=ver&&m.listo; if(!m.eti.visible) return; const k=vidas+'|'+m.a.nombre;
     if(m.etK!==k){ m.etK=k; m.eti.material.map?.dispose(); m.eti.material.map=tex(256,84,c=>{ c.font='800 34px "Baloo 2",sans-serif'; c.textAlign='center'; c.textBaseline='middle'; const n=[...m.a.nombre].slice(0,12).join(''), w=Math.min(250,c.measureText(n).width+30); c.fillStyle=EQ[m.a.eq].c+'e8'; c.beginPath(); c.moveTo(128-w/2+18,2); c.arcTo(128+w/2,2,128+w/2,44,18); c.arcTo(128+w/2,44,128-w/2,44,18); c.arcTo(128-w/2,44,128-w/2,2,18); c.arcTo(128-w/2,2,128+w/2,2,18); c.fill(); c.fillStyle='#fff'; c.fillText(n,128,25,240); c.font='27px sans-serif'; c.lineWidth=5; c.strokeStyle='#000a'; const h=vidas>5?'❤️×'+vidas:'❤️'.repeat(Math.max(0,vidas)); c.fillText(h,128,66); }); m.eti.material.needsUpdate=true; }
-    const d=cam.position.distanceTo(m.g.position)*escala, s=lim(d*.135,.8,3.6); m.eti.scale.set(s,s*.33,1); m.eti.position.set(0,(m.caido>.3?.7:m.alto)+s*.2+.08,0);
+    const d=cam.position.distanceTo(m.g.position)*escala, s=lim(d*.135,.6,3.6); m.eti.scale.set(s,s*.33,1); m.eti.position.set(0,(m.caido>.3?.7:m.alto)+s*.2+.08,0);
   }
   /* sucesos: lanza, golpe, cae, atrapa, celebra, triste */
   function suceso(m,n,x={}){
@@ -120,7 +120,9 @@ function crear(lienzo,lujo){
   const huesoA=(h,hijo,dir,peso)=>{ h.updateWorldMatrix(true,false); hijo.updateWorldMatrix(false,false); v1.setFromMatrixPosition(h.matrixWorld); v2.setFromMatrixPosition(hijo.matrixWorld).sub(v1).normalize(); q1.setFromUnitVectors(v2,dir); h.parent.getWorldQuaternion(q2); const inv=q2.clone().invert(); q1.premultiply(inv).multiply(q2); const f=h.quaternion.clone().premultiply(q1); h.quaternion.slerp(f,peso); };
   /* s = {x,z,ang,vx,vz,rueda,guardia,carga,fuera} */
   function mueve(m,s,dt){
-    m.g.position.set(s.x,0,s.z); if(!m.listo) return; const v=Math.hypot(s.vx,s.vz), mov=Math.atan2(s.vz,s.vx); m.evT+=dt;
+    m.g.position.set(s.x,0,s.z); if(!m.listo) return;
+    /* en el celular, con mucha gente: no se dibuja a quien no se ve, y los lejanos se mueven a menos cuadros */
+    if(!lujo){ const ve=s.mio||marco.intersectsSphere(bola3.set(v1.set(s.x,.9,s.z),1.5)); m.c.visible=ve; m.debe=(m.debe||0)+dt; m.turno=(m.turno||Math.floor(Math.random()*6))+1; const cada=s.mio||vivos.size<15?1:!ve?6:v1.distanceTo(cam.position)>10?3:2; if(m.turno%cada) return; dt=Math.min(.12,m.debe); m.debe=0; } const v=Math.hypot(s.vx,s.vz), mov=Math.atan2(s.vz,s.vx); m.evT+=dt;
     m.ang+=giro(s.ang-m.ang)*Math.min(1,12*dt);
     let ab='quieto', ar=null, ra=1, rapB=1, soloArriba=false, cad=0, atras=1;
     if(s.rueda){ ab=ar='voltereta'; if(!m.rodando){ m.rodando=1; m.fase.voltereta=.06; m.ev=null; } rapB=(m.d.voltereta-.12)/C.RUEDA; cad=giro(mov-m.ang); }
@@ -157,9 +159,9 @@ function crear(lienzo,lujo){
     lento+=((dt>1/40?1:0)-lento)*.02; if(lento>.6&&finura>.7){ finura*=.85; lento=0; W=0; }
     emocion=Math.max(.12,emocion-dt*.45); publico.forEach((g,i)=>g.position.y=Math.abs(Math.sin(t*(5+i)+i*2))*.22*emocion);
     let u=false; for(let i=0;i<NP;i++){ const q=pv[i]; if(q.t<=0) continue; q.t-=dt; u=true; q.v.y-=9*dt; pp[i*3]+=q.v.x*dt; pp[i*3+1]+=q.v.y*dt; pp[i*3+2]+=q.v.z*dt; if(q.t<=0) pp[i*3+1]=-9; } if(u) pg.attributes.position.needsUpdate=true;
-    r.render(e,cam);
+    r.render(e,cam); marco.setFromProjectionMatrix(mvp.multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse));
   }
-  return {e,cam,r,armar,ponBola,saltoBola,quitaBola,chispas,confeti,apunta,yoAro,muneco,etiqueta,suceso,mueve,manoDe,dibujar,animar:n=>emocion=Math.min(1.4,emocion+n),col,vivos};
+  return {e,cam,r,nb:bolas.length,armar,ponBola,saltoBola,quitaBola,chispas,confeti,apunta,yoAro,muneco,etiqueta,suceso,mueve,manoDe,dibujar,animar:n=>emocion=Math.min(1.4,emocion+n),col,vivos};
 }
 window.MUNDOP={crear,cargarBase,leer,PERS,EQ,RETRASO,ARMA,SUELTA};
 })();
