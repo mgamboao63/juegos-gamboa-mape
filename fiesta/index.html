@@ -27,7 +27,10 @@ h1{color:#ffd86b;text-align:center;font-weight:800}
 #tele header{display:none;flex-wrap:wrap;justify-content:center;align-items:center;gap:8px}
 #tele header button{font-size:13px;padding:7px 10px}
 .con-mando #tele header{display:flex}
-#engrane{position:fixed;right:1vw;top:1.4vh;z-index:6;width:46px;height:46px;padding:0;border-radius:50%;font-size:21px;opacity:.45}
+#engrane{position:fixed;right:1vw;top:1.4vh;z-index:6;height:40px;padding:0 14px;border-radius:99px;font-size:15px;opacity:.5}
+.con-mando #engrane .si,body:not(.con-mando) #engrane .no,body:not(.con-mando) #ocultar{display:none}
+#ocultar{flex:none;align-self:center;font-size:15px;padding:7px 20px;border-radius:99px;background:#ffd86b;color:#3a1500;font-weight:800}
+@media (max-width:1180px){#engrane span{display:none}}.foto-grande #engrane span{display:none!important}
 #engrane:hover,.con-mando #engrane{opacity:1}
 #sonido{position:fixed;left:1vw;top:1.4vh;z-index:6;background:#ff7a59;font-size:18px;padding:8px 20px;border-radius:99px;animation:late 1.6s infinite}
 .menu-tv #sonido{left:50%;top:auto;bottom:3vh;transform:translateX(-50%);font-size:max(20px,3.6vh);padding:1.6vh 3vw;white-space:nowrap}
@@ -186,9 +189,10 @@ body:not(.con-mando) #barra{display:none}
     <button id="completa">⛶ Pantalla completa</button>
   </header>
   <button id="sonido">🔇 Sin sonido: toca aquí o presiona OK</button>
-  <button id="engrane" title="Controles">⚙️</button>
+  <button id="engrane" data-opciones title="Mostrar u ocultar las opciones">⚙️<span class="si"> Mostrar opciones</span><span class="no"> Ocultar opciones</span></button>
   <div id="medio"><div id="escena"></div><div id="qrc"><div id="qr"></div>📱 Escanea para jugar</div></div>
   <div id="tira"></div>
+  <button id="ocultar" data-opciones>🔽 Ocultar opciones</button>
   <div id="barra"></div>
   <div id="remoto" class="velo" hidden><div>
     <b>📱 Control remoto (solo para quien dirige)</b>
@@ -352,7 +356,7 @@ function htmlMando(s){
     if(!(s.cats||[]).length) return h+'<p class="nota">Primero carga los archivos en la tele con los botones 📁.</p></div>';
     h+='<div class="fila">';
     if(s.juego==='imagen') h+=b('mas','',`💡 Pista (${s.img+1} de ${s.nimg})`,'oro')+(s.fase==='ver'?b('pausa','',s.quieta?'▶ Seguir aclarando':'⏸ Pausar',s.quieta?'activo':''):'');
-    else h+=[5,10,15].map(n=>b('tocar',n,`▶ ${n} segundos`,'oro')).join('')+b('parar','','⏹ Parar');
+    else h+=[5,10,15].map(n=>b('tocar',n,`▶ ${n} segundos`,'oro')).join('')+b('salta','','⏩ Más adelante')+b('parar','','⏹ Parar');
     h+=b('resp','','👀 Mostrar respuesta')+b('sig','','⏭ Siguiente')+'</div>';
     h+=mandoTimbre(s,b);
   }else if(s.juego==='cinco'){
@@ -545,13 +549,18 @@ function catReal(id){
 }
 const ficha=()=>biblio[S.juego]?.find(f=>f.id===S.item);
 const musica=new Audio();
+/* segundo en que cada canción entra con fuerza (las que arrancan bien van en 0). Se buscan por una huella del nombre, así aquí no queda la lista de canciones */
+const INICIOS=Object.fromEntries('3dwjw:7 ec3x9:5 11d7fe:17 380rnp:19 4b3nhu:14 6blmby:19 6hruby:3 6j9yzh:0 6t2t9z:32 7bnv0g:16 9n09fw:7 a7lx0u:4 brkvfd:12 bwnuvs:19 c953y9:1 cad4eg:6 d3p57f:35 dbyt0h:5 ep7vyc:22 hpa5jn:5 jm71ou:0 kaisa1:17 ovuinb:0 pmf50t:35 pzcu35:4 q5ncv0:7 qsiutp:4 r1fdtp:16 r94mhl:0 s0izbh:8 tti1zy:6 10c3j2x:14 10ekpnk:21 11e3yp0:14 12k6r07:6 1383gz5:0 1488add:28 151qxj1:5 151soq0:10 15a6t0w:0 15prxp5:6 16azse7:12 17b7eta:21 17u0jhe:6 19ewu4x:22 1co9vyc:3 1dit9ig:4 1dn9hem:14 1dwxxmw:14 1f3s8eh:16 1gb2r9w:12 1hca9vn:8 1hjk3ca:1 1ioqnin:5 1jhzta5:5 1jkdx6n:12 1ljtplr:9 1lun0tj:16 1mz0ejt:12 1no7w5t:9 1obftw6:0 1p7j6f8:32 1pg9arh:0 1sfo6qg:37 1sto55z:9 1tihc5l:6 1til81u:0 1umo54h:2 1upf2bs:8 1v30bji:1 1vq00ak:4 1wdnd53:8 1xvu06u:14 1y3xuaj:0 1yqprmk:28'.split(' ').map(x=>x.split(':')));
+const huella=t=>{ let x=2166136261; for(const c of t.normalize('NFC')){ for(const u of c.split('')){ const n=u.charCodeAt(0); for(const b of [n&255,n>>8]) x=Math.imul(x^b,16777619)>>>0; } } return x.toString(36); };
+const inicioDe=f=>Number(INICIOS[huella(f.titulo)]??10);   // una canción nueva empieza en el segundo 10
 let cortar=0, urlImg='', urlDe='';
 function parar(){ clearTimeout(cortar); musica.pause(); }
 function tocar(n){
   const f=ficha(); if(!f) return;
   parar();
   if(musica.dataset.id!==f.id){ URL.revokeObjectURL(musica.src); musica.src=URL.createObjectURL(f.archivos[0]); musica.dataset.id=f.id; }
-  musica.currentTime=0;
+  const ir=()=>{ const t=inicioDe(f)+(S.salto||0), d=musica.duration; musica.currentTime=d>0&&t>d-n?Math.max(0,d-n-1):t; };   // nunca se pasa del final
+  if(musica.readyState) ir(); else musica.onloadedmetadata=ir;
   S.dur=Math.max(S.dur,n);
   musica.play().then(()=>cortar=setTimeout(()=>musica.pause(),n*1000)).catch(()=>{ $('sonido').hidden=false; });
 }
@@ -600,7 +609,7 @@ function nuevaPregunta(){
     if(!libres.length){ usadas=usadas.filter(id=>!todas.some(f=>f.id===id)); libres=todas.filter(f=>f.id!==S.item); if(!libres.length) libres=todas; }
     const f=libres[Math.floor(Math.random()*libres.length)];
     if(f) S.usadas[clave]=[...usadas,f.id];
-    Object.assign(S,{timbre:[],fuera:[],item:f?f.id:'',img:0,quieta:false,nimg:S.juego==='imagen'?7:f?f.archivos.length:0,dur:0,ganador:'',quien:'',veredicto:'',fase:'ver',castigo:false,ronda:Date.now(),fin:0});
+    Object.assign(S,{timbre:[],fuera:[],item:f?f.id:'',img:0,quieta:false,nimg:S.juego==='imagen'?7:f?f.archivos.length:0,dur:0,salto:0,ganador:'',quien:'',veredicto:'',fase:'ver',castigo:false,ronda:Date.now(),fin:0});
     return;
   }
   S.votos={}; S.votaron=[]; S.tally=null;
@@ -656,6 +665,7 @@ function accion(a,v){
   else if(a==='mas'&&S.juego==='imagen'&&S.fase==='ver'&&S.img<S.nimg-1){ S.img++; S.quieta=false; limpiarTimbre(); }
   else if(a==='pausa'&&S.juego==='imagen'&&S.fase==='ver') S.quieta=!S.quieta;
   else if(a==='tocar'&&S.juego==='cancion'&&[5,10,15].includes(Number(v))){ limpiarTimbre(); tocar(Number(v)); }
+  else if(a==='salta'&&S.juego==='cancion'){ S.salto=(S.salto||0)+10; limpiarTimbre(); tocar(10); }
   else if(a==='parar') parar();
   else if(a==='resp'&&conTimbre(S.juego)&&S.item){ S.fase='resp'; S.fin=0; }
   else if(a==='gana'&&conTimbre(S.juego)&&S.item&&!S.ganador&&jugadores[v]&&!(S.juego==='canta'&&(v===S.turno||S.fase==='listo'))){
@@ -1003,7 +1013,7 @@ document.addEventListener('click',ev=>{
   }
   if(b.dataset.carga) $('f-'+b.dataset.carga).click();
   else if(b.dataset.color){ color=b.dataset.color; pintaColores(); }
-  else if(b.id==='engrane'){ document.body.classList.toggle('con-mando'); pintarTele(); }
+  else if('opciones' in b.dataset){ document.body.classList.toggle('con-mando'); pintarTele(); }
   else if(b.id==='elegir'){ verJuegos=true; pintarTele(); }
   else if(b.id==='cerrar-piz'){ pizCerrada=true; pintarCel(); }
   else if(b.id==='abrir-piz'){ pizCerrada=false; pintarCel(); }
