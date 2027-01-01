@@ -30,6 +30,7 @@ h1{color:#ffd86b;text-align:center;font-weight:800}
 #engrane{position:fixed;right:1vw;top:1.4vh;z-index:6;width:46px;height:46px;padding:0;border-radius:50%;font-size:21px;opacity:.45}
 #engrane:hover,.con-mando #engrane{opacity:1}
 #sonido{position:fixed;left:1vw;top:1.4vh;z-index:6;background:#ff7a59;font-size:18px;padding:8px 20px;border-radius:99px;animation:late 1.6s infinite}
+.menu-tv #sonido{left:50%;top:auto;bottom:3vh;transform:translateX(-50%);font-size:max(20px,3.6vh);padding:1.6vh 3vw;white-space:nowrap}
 @keyframes late{50%{box-shadow:0 0 0 12px #ff7a5933}}
 .gente{display:flex;flex-wrap:wrap;justify-content:center;gap:2vh 1.8vw}
 .gente>div{display:flex;flex-direction:column;align-items:center;font-size:3vh;font-weight:700;line-height:1.3;max-width:20vh;overflow-wrap:anywhere}
@@ -82,6 +83,22 @@ h1{color:#ffd86b;text-align:center;font-weight:800}
 .tarjeta b{font-size:2.8vh}
 .tarjeta.rep{border-color:#e0234e;background:#ffdbe3}
 .foto{flex:1;min-height:0;width:100%;object-fit:contain}
+/* Adivina la imagen: la foto llena la pantalla y lo demás va encima, en los bordes */
+.foto-grande #tele{padding:.6vh .6vw;gap:.6vh}
+.foto-grande #escena{position:relative;display:block}
+.foto-grande .foto{position:absolute;left:0;top:0;width:100%;height:100%}
+.foto-lado{position:absolute;left:0;top:15vh;max-width:15vw;display:flex;flex-direction:column;align-items:flex-start;gap:1.6vh;text-align:left}
+.foto-lado>div{background:#1b1350cc;border-radius:1.6vh;padding:.7vh 1vw;font-size:min(2.8vh,1.5vw);font-weight:700;line-height:1.2}
+.foto-lado .vale{text-align:center;color:#ffd86b}
+.foto-lado .vale b{display:block;font-size:min(11vh,6vw);line-height:1}
+.foto-arriba,.foto-abajo{position:absolute;left:0;right:0;display:flex;flex-direction:column;align-items:center;gap:.8vh;pointer-events:none}
+.foto-arriba{top:1vh}.foto-abajo{bottom:1.5vh}
+.foto-arriba .chapa{background:#1b1350cc;font-size:2.6vh}
+.foto-arriba .fallo{font-size:min(5.4vh,3.4vw)}
+.foto-abajo>div{background:#1b1350e0;border-radius:2.4vh;padding:.8vh 2.5vw;font-size:min(8vh,4.8vw);font-weight:900;line-height:1.15;max-width:96%}
+.foto-grande #tira{gap:.4vh .5vw}
+.foto-grande #tira>div{font-size:2.1vh;padding:.2vh .8vw .2vh .2vh;line-height:1.3}
+.foto-grande #tira .cara,.foto-grande #tira .ini{width:3.6vh;height:3.6vh;font-size:2vh}
 .fallo{font-size:min(7vh,4.4vw);font-weight:900;background:#c02a4c;border-radius:99px;padding:1vh 3vw}
 .fallo.bien{background:#1d8a55}
 .votos{width:min(900px,100%);display:flex;flex-direction:column;gap:.8vh;font-size:3.4vh}
@@ -168,7 +185,7 @@ body:not(.con-mando) #barra{display:none}
     <button data-carga="imagen">📁 Mis imágenes</button>
     <button id="completa">⛶ Pantalla completa</button>
   </header>
-  <button id="sonido">🔇 Toca aquí para el sonido</button>
+  <button id="sonido">🔇 Sin sonido: toca aquí o presiona OK</button>
   <button id="engrane" title="Controles">⚙️</button>
   <div id="medio"><div id="escena"></div><div id="qrc"><div id="qr"></div>📱 Escanea para jugar</div></div>
   <div id="tira"></div>
@@ -237,7 +254,7 @@ body:not(.con-mando) #barra{display:none}
 <script src="arena-reglas.js?v=1"></script>
 <script src="arena-mundo.js?v=1"></script>
 <script src="arena.js?v=1"></script>
-<script src="reglas.js?v=27"></script>
+<script src="reglas.js?v=28"></script>
 <script>
 const $=id=>document.getElementById(id);
 const esc=t=>String(t).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
@@ -334,7 +351,7 @@ function htmlMando(s){
   else if(esMedia(s.juego)){
     if(!(s.cats||[]).length) return h+'<p class="nota">Primero carga los archivos en la tele con los botones 📁.</p></div>';
     h+='<div class="fila">';
-    if(s.juego==='imagen') h+=b('mas','',`💡 Pista (${s.img+1} de ${s.nimg})`,'oro');
+    if(s.juego==='imagen') h+=b('mas','',`💡 Pista (${s.img+1} de ${s.nimg})`,'oro')+(s.fase==='ver'?b('pausa','',s.quieta?'▶ Seguir aclarando':'⏸ Pausar',s.quieta?'activo':''):'');
     else h+=[5,10,15].map(n=>b('tocar',n,`▶ ${n} segundos`,'oro')).join('')+b('parar','','⏹ Parar');
     h+=b('resp','','👀 Mostrar respuesta')+b('sig','','⏭ Siguiente')+'</div>';
     h+=mandoTimbre(s,b);
@@ -356,7 +373,7 @@ function htmlMando(s){
 /* ================= TELE: aquí vive el juego ================= */
 const S=Object.assign({juego:'menu',cat:0,preg:'',turno:'',en:[],usadas:{},musica:true},leer('gm-fiesta-'+sala)||{});
 if(!JUEGOS[S.juego]) S.juego='menu';
-Object.assign(S,{real:'',intro:false,dif:{},timbre:[],fuera:[],tally:null,pista:'',conPista:false,regla:0,coronas:{},num:1,votos:{},votaron:[],cartas:{},resultado:null,texto:'',opciones:[],orden:[],impostores:[],secreto:'',dibujo:'',tabla:false,fase:'listo',enviaron:[],rep:[],sumado:false,castigo:false,ronda:Date.now(),fin:0,item:'',img:0,nimg:0,dur:0,ganador:'',quien:'',veredicto:''});
+Object.assign(S,{real:'',intro:false,dif:{},timbre:[],fuera:[],tally:null,pista:'',conPista:false,regla:0,coronas:{},num:1,votos:{},votaron:[],cartas:{},resultado:null,texto:'',opciones:[],orden:[],impostores:[],secreto:'',dibujo:'',tabla:false,fase:'listo',enviaron:[],rep:[],sumado:false,castigo:false,ronda:Date.now(),fin:0,item:'',img:0,nimg:0,quieta:false,dur:0,ganador:'',quien:'',veredicto:''});
 let dibujos={}, audio=null, ultimoSeg=0;
 
 function pitar(f,d){
@@ -369,10 +386,13 @@ const resta=()=>Math.max(0,Math.ceil((S.fin-Date.now())/1000));
 const SONIDOS={bien:[[660,.12,0],[880,.12,110],[1320,.3,220]],mal:[[160,.35,0],[120,.5,200]],boom:[[55,1.6,0],[90,1.2,0],[40,1.8,120]],
   redoble:[...Array(14).keys()].map(i=>[180+i*8,.05,i*55]).concat([[880,.4,800]])};
 const narrador=new Audio();
-function narrar(juego){
-  parar(); narrador.pause(); narrador.src=`audio/${juego}.mp3?v=26`;
-  narrador.play().catch(x=>{ if(x.name==='NotAllowedError') $('sonido').hidden=false; });
+const vozReglas=juego=>`audio/${juego}.mp3?v=27`;
+let sinVoz='', mudo=true;   // los navegadores no dejan sonar nada hasta que alguien toca esta pantalla
+function decirReglas(juego){
+  sinVoz='';
+  narrador.play().catch(x=>{ if(x.name==='NotAllowedError'){ sinVoz=juego; $('sonido').hidden=false; } });
 }
+function narrar(juego){ parar(); narrador.pause(); narrador.src=vozReglas(juego); decirReglas(juego); }
 /* voz que lee la pregunta de los 5 segundos; el reloj empieza cuando termina */
 let vocesCinco={}, bufs={}, leyendo=null, lectura=0;
 const cargarVoces=()=>fetch('audio/cinco.json?v=20').then(r=>r.json()).then(j=>vocesCinco=j).catch(()=>{});
@@ -400,9 +420,12 @@ function leerPregunta(){
 function sonar(n){ for(const [f,d,t] of SONIDOS[n]||[]) setTimeout(()=>pitar(f,d),t); }
 /* ---------- música de fondo: suave, y baja sola cuando alguien habla ---------- */
 let fondo=null, cargandoFondo=false;
-async function activarAudio(){
+async function activarAudio(ev){
+  if(sinVoz&&!ev?.target?.closest?.('[data-a=jugar]')){ if(S.intro&&S.juego===sinVoz) decirReglas(sinVoz); else sinVoz=''; }
   try{ audio=audio||new AudioContext(); await audio.resume(); }catch{}
-  if(audio?.state==='running') $('sonido').hidden=true;
+  if(audio?.state!=='running') return;
+  $('sonido').hidden=true;
+  if(mudo){ mudo=false; difundir(); }
 }
 function nivelFondo(){
   if(!S.musica||['cancion','canta'].includes(S.juego)&&!S.intro||(S.juego==='bomba'&&S.fase==='corre')||(EN3D.includes(S.juego)&&['salida','corre'].includes(S.fase))) return 0;
@@ -495,7 +518,7 @@ function ajustar(){
 addEventListener('resize',()=>{ if(ES_TELE) pintarTele(); });
 function difundir(){
   const {usadas,fin,item,votos,secreto,impostores,dibujo,resultado,...s}=S;   // lo secreto y los títulos no viajan a los celulares
-  publicar('fiesta/estado',{...s,cats:cats(),seg:S.juego==='bomba'?0:resta(),hora:Date.now()},true);
+  publicar('fiesta/estado',{...s,mudo,cats:cats(),seg:S.juego==='bomba'?0:resta(),hora:Date.now()},true);
   difundirClave();
 }
 function cambio(){ if(S.juego==='cinco'&&vocesCinco[S.preg]) bufer(vocesCinco[S.preg][0]); poner('gm-fiesta-'+sala,{juego:S.juego,cat:S.cat,preg:S.preg,turno:S.turno,en:S.en,usadas:S.usadas,musica:S.musica}); pintarTele(); difundir(); }
@@ -577,7 +600,7 @@ function nuevaPregunta(){
     if(!libres.length){ usadas=usadas.filter(id=>!todas.some(f=>f.id===id)); libres=todas.filter(f=>f.id!==S.item); if(!libres.length) libres=todas; }
     const f=libres[Math.floor(Math.random()*libres.length)];
     if(f) S.usadas[clave]=[...usadas,f.id];
-    Object.assign(S,{timbre:[],fuera:[],item:f?f.id:'',img:0,nimg:S.juego==='imagen'?7:f?f.archivos.length:0,dur:0,ganador:'',quien:'',veredicto:'',fase:'ver',castigo:false,ronda:Date.now(),fin:0});
+    Object.assign(S,{timbre:[],fuera:[],item:f?f.id:'',img:0,quieta:false,nimg:S.juego==='imagen'?7:f?f.archivos.length:0,dur:0,ganador:'',quien:'',veredicto:'',fase:'ver',castigo:false,ronda:Date.now(),fin:0});
     return;
   }
   S.votos={}; S.votaron=[]; S.tally=null;
@@ -630,7 +653,8 @@ function accion(a,v){
     const j=X[S.juego];
     if(a==='sig'){ j.sig?.(); nuevaPregunta(); } else if(j.accion(a,v)===false) return;
   }
-  else if(a==='mas'&&S.juego==='imagen'&&S.fase==='ver'&&S.img<S.nimg-1){ S.img++; limpiarTimbre(); }
+  else if(a==='mas'&&S.juego==='imagen'&&S.fase==='ver'&&S.img<S.nimg-1){ S.img++; S.quieta=false; limpiarTimbre(); }
+  else if(a==='pausa'&&S.juego==='imagen'&&S.fase==='ver') S.quieta=!S.quieta;
   else if(a==='tocar'&&S.juego==='cancion'&&[5,10,15].includes(Number(v))){ limpiarTimbre(); tocar(Number(v)); }
   else if(a==='parar') parar();
   else if(a==='resp'&&conTimbre(S.juego)&&S.item){ S.fase='resp'; S.fin=0; }
@@ -639,7 +663,7 @@ function accion(a,v){
     if(S.juego==='canta'&&jugadores[S.turno]) punto(S.turno,JUEGOS.canta,1);
     S.fase='resp'; S.fin=0; sonar('bien');
   }
-  else if(a==='otra'&&conTimbre(S.juego)) limpiarTimbre();
+  else if(a==='otra'&&conTimbre(S.juego)){ S.quieta=false; limpiarTimbre(); }
   else if(a==='cat'){ S.cat=Math.max(0,Number(v)||0); nuevaPregunta(); }
   else if(a==='sig'){ if(S.juego==='cinco') siguienteTurno(); nuevaPregunta(); }
   else if(a==='turno'&&jugadores[v]){ S.turno=v; if(S.fase!=='listo') nuevaPregunta(); }
@@ -695,8 +719,9 @@ function pintarTira(){
   const h=S.juego==='menu'||S.tabla||EN3D.includes(S.juego)&&!S.intro?'':l.map(j=>`<div class="${votan.includes(j.id)?'listo':conTurno&&S.turno===j.id?'toca':''}">${cara(j.id)}${esc(j.nombre)} <b>${total(j.id)}</b></div>`).join('');
   if(t.dataset.h!==h){ t.dataset.h=h; t.innerHTML=h; }
 }
+const htmlVale=()=>`<b>${valor(S)}</b>punto${valor(S)>1?'s':''}`;
 function pintarTele(){
-  const e=$('escena');
+  const e=$('escena'), grande=S.juego==='imagen'&&!S.intro&&!S.tabla&&!!ficha();
   let h='';
   if(S.juego==='menu'){
     const l=listaJ();
@@ -708,9 +733,12 @@ function pintarTele(){
     const f=ficha(), foto=S.juego==='imagen';
     h=`<div class="cat">${JUEGOS[S.juego]}${f?' · '+esc(f.cat):''}</div>`;
     if(!f) h+=`<div class="turno">Falta escoger la carpeta de canciones</div><button class="oro empezar" data-carga="${S.juego}">📁 Escoger carpeta</button>`;
-    else{
-      if(foto) h+='<canvas class="foto" id="pixel"></canvas>';
-      else h+=`<div class="reloj" style="font-size:22vh">🎵</div><div class="turno">${S.dur?'¿Cuál es?':'¿Listos para escuchar?'}</div>`;
+    else if(foto){
+      const aviso=avisoTimbre();
+      h='<canvas class="foto" id="pixel"></canvas><div class="foto-lado">'+(S.fase==='resp'?'':`<div class="vale" id="vale">${htmlVale()}</div>`)+`<div>${esc(f.cat)}</div>${S.fase==='ver'&&S.quieta?'<div>⏸ En pausa</div>':''}</div>`+
+        (aviso?`<div class="foto-arriba">${aviso}</div>`:'')+(S.fase==='resp'?`<div class="foto-abajo"><div>${esc(f.titulo)}</div></div>`:'');
+    }else{
+      h+=`<div class="reloj" style="font-size:22vh">🎵</div><div class="turno">${S.dur?'¿Cuál es?':'¿Listos para escuchar?'}</div>`;
       if(S.fase==='resp') h+=`<div class="preg" style="font-size:min(7vh,4.4vw)">${esc(f.titulo)}</div>`;
       else h+=`<div class="chapa">Vale ${valor(S)} punto${valor(S)>1?'s':''}</div>`;
       h+=avisoTimbre();
@@ -739,6 +767,7 @@ function pintarTele(){
   if(S.tabla) h='<div class="turno">🏆 Tabla de puntuación</div><div class="tabla">'+
     ranking().map((j,i)=>`<div><span>${j.total>0&&i<3?['🥇','🥈','🥉'][i]:'▫️'} ${cara(j.id)}${esc(j.nombre)}</span><b>${j.total}</b></div>`).join('')+'</div>';
   e.classList.toggle('muchos',listaJ().length>12);
+  document.body.classList.toggle('foto-grande',grande);
   e.innerHTML=h;
   const menu=S.juego==='menu';
   document.body.classList.toggle('menu-tv',menu&&!S.tabla);
@@ -747,21 +776,57 @@ function pintarTele(){
   $('barra').innerHTML=htmlMando({...S,cats:cats()});
   if($('pixel')) pixelar();
   X.mimica.pintado();
-  ajustar();
+  if(grande) e.style.gap=''; else ajustar();
 }
-/* la imagen se aclara con cada pista */
-let bitmap=null, bitmapDe='';
+/* La imagen se aclara sola, de borrosa a nítida, en 36 segundos. Son 7 niveles: los puntos bajan con ellos
+   y el botón de pista salta al siguiente. Se detiene con el timbre, la pausa, la respuesta, las reglas y la tabla. */
+const ACLARAR=36000, DETALLE=[7,10,15,23,38,75];   // ancho en puntos de la foto en cada nivel; el último es la foto completa
+let bitmap=null, bitmapDe='', capas=[], avance=0, avanceDe=0, ultimoTic=0;
+function lamina(de,w,h){ const c=document.createElement('canvas'); c.width=w; c.height=h; c.getContext('2d').drawImage(de,0,0,w,h); return c; }
+/* copias de la foto, cada una con la mitad de detalle que la anterior; mezclarlas es mucho más liviano que un filtro de desenfoque */
+function hacerCapas(b){
+  let w=Math.min(1200,b.width), h=Math.max(1,Math.round(w*b.height/b.width)), c=lamina(b,w,h);
+  const l=[c];
+  while(w>DETALLE[0]){
+    w=Math.max(1,Math.round(w/2)); h=Math.max(1,Math.round(h/2)); c=lamina(c,w,h);
+    let s=c; while(s.width<140) s=lamina(s,s.width*2,s.height*2);   // agrandar por pasos deja el borrón parejo, sin cuadros
+    l.push(s);
+  }
+  return l;
+}
+function dibujarFoto(){
+  const c=$('pixel'); if(!c||!capas.length) return;
+  const todo=capas[0], w=todo.width, h=todo.height;
+  if(c.width!==w||c.height!==h){ c.width=w; c.height=h; }
+  const x=c.getContext('2d'); x.globalAlpha=1;
+  if(S.fase==='resp'||avance>=1) return x.drawImage(todo,0,0,w,h);
+  const p=avance*DETALLE.length, i=Math.floor(p), a=DETALLE[i], z=DETALLE[i+1]||w, n=a*Math.pow(z/a,p-i);
+  const nivel=Math.max(0,Math.min(capas.length-1,Math.log2(w/n))), k=Math.floor(nivel);
+  x.drawImage(capas[Math.min(k+1,capas.length-1)],0,0,w,h);
+  x.globalAlpha=1-(nivel-k); x.drawImage(capas[k],0,0,w,h); x.globalAlpha=1;
+}
 async function pixelar(){
   const f=ficha(); if(!f) return;
-  if(bitmapDe!==f.id){ bitmapDe=f.id; bitmap=null; const a=f.archivos[0]; const b=await Promise.resolve(typeof a==='string'?fetch(a).then(r=>r.blob()):a).then(createImageBitmap).catch(()=>null); if(bitmapDe!==f.id) return; bitmap=b; }
-  const c=$('pixel'); if(!c||!bitmap) return;
-  const ancho=Math.min(1200,bitmap.width), alto=Math.round(ancho*bitmap.height/bitmap.width);
-  c.width=ancho; c.height=alto;
-  const cx2=c.getContext('2d'), n=S.fase==='resp'?0:[8,14,22,34,52,90][S.img]||0;
-  if(!n) return cx2.drawImage(bitmap,0,0,ancho,alto);
-  const t=document.createElement('canvas'); t.width=n; t.height=Math.max(1,Math.round(n*alto/ancho));
-  t.getContext('2d').drawImage(bitmap,0,0,t.width,t.height);
-  cx2.imageSmoothingEnabled=false; cx2.drawImage(t,0,0,ancho,alto);
+  if(avanceDe!==S.ronda){ avanceDe=S.ronda; avance=0; }
+  avance=Math.max(avance,S.img/(S.nimg-1));
+  if(bitmapDe!==f.id){
+    bitmapDe=f.id; bitmap=null; capas=[]; const a=f.archivos[0];
+    const b=await Promise.resolve(typeof a==='string'?fetch(a).then(r=>r.blob()):a).then(createImageBitmap).catch(()=>null);
+    if(bitmapDe!==f.id) return;
+    bitmap=b; if(b) capas=hacerCapas(b);
+  }
+  dibujarFoto();
+}
+function ticFoto(){
+  const ahora=Date.now(), dt=Math.min(250,ahora-ultimoTic); ultimoTic=ahora;
+  if(S.juego!=='imagen'||S.fase!=='ver'||S.intro||S.tabla||S.quieta||S.timbre.length||espera||avance>=1||avanceDe!==S.ronda||bitmapDe!==S.item||!capas.length||!$('pixel')) return;
+  avance=Math.min(1,avance+dt/ACLARAR);
+  dibujarFoto();
+  const n=Math.floor(avance*(S.nimg-1)+1e-6);
+  if(n<=S.img) return;
+  S.img=n; $('vale').innerHTML=htmlVale();
+  if(!$('barra').contains(document.activeElement)||document.activeElement.tagName!=='SELECT') $('barra').innerHTML=htmlMando({...S,cats:cats()});   // no cierra una lista abierta
+  difundir();
 }
 
 /* ================= CELULAR ================= */
@@ -799,6 +864,9 @@ function pintarMando(){
       (j==='cinco'?`<div class="nota">${est.turno?'Turno de '+esc(nombre(est.turno)):''}${est.fase==='corre'?' · ⏱ '+est.seg:''}</div>`:j==='repite'?`<div class="nota">${est.enviaron.length} de ${est.en.length} enviaron</div>`:'')+'</div>'+
       (suya?(claveVista.oculta?`<details class="caja clave secreto"><summary>🔑 Toca para ver la respuesta</summary>${esc(suya)}</details>`:`<div class="caja clave"><small>🔑 Respuesta (solo la ves tú)</small>${esc(suya)}</div>`):
        !llaveCtl||claveVista?.mala?'<div class="caja">🔑 Para ver las respuestas, vuelve a escanear el QR de <b>Control remoto</b> en la tele (botón ⚙️).</div>':'');
+    if(est.mudo) r='<div class="caja">🔇 La tele está sin sonido. Tócala una vez, o presiona OK en el control del televisor.</div>'+r;
+    if(est.intro) r+=`<button class="oro grande" data-oir="${j}">${!narrador.paused?'⏹ Callar':'🔊 Oír las reglas en este celular'}</button>`;
+    else narrador.pause();
     h=htmlMando(est);
   }
   if($('resumen').innerHTML!==r) $('resumen').innerHTML=r;
@@ -920,6 +988,7 @@ document.addEventListener('click',ev=>{
   if(b.dataset.timbre){ const h=desfase===null?undefined:Date.now()+desfase; try{audio=audio||new AudioContext(); audio.resume();}catch{} b.disabled=true; b.textContent='🔔 ¡Enviado!'; navigator.vibrate?.(80); pitar(1000,.15); publicar('fiesta/cmd',{t:'timbre',id:yo,ronda:est.ronda,h}); return; }
   if(b.dataset.mentira){ miVoto=est.ronda+'|m'+b.dataset.mentira; publicar('fiesta/cmd',{t:'mentira',id:yo,ronda:est.ronda,v:b.dataset.mentira}); ultimoInfo=''; return pintarCel(); }
   if(b.dataset.tabu){ publicar('fiesta/cmd',{t:'tabu',id:yo,ronda:est.ronda,v:b.dataset.tabu}); return; }
+  if(b.dataset.oir){ if(narrador.paused){ narrador.src=vozReglas(b.dataset.oir); narrador.onended=pintarMando; narrador.play().then(pintarMando,()=>{}); } else { narrador.pause(); pintarMando(); } return; }
   if(b.dataset.ui){ verPts=!verPts; return repintar(); }
   if(b.dataset.r){
     const r=b.dataset.r;
@@ -1061,7 +1130,7 @@ document.addEventListener('change',ev=>{
 const marcarSeg=()=>{ const l=document.querySelectorAll('#escena [data-seg]'); if(l.length) l.forEach(x=>x.textContent=resta()); else pintarTele(); };
 if(ES_TELE){
   $('tele').hidden=false;
-  document.addEventListener('pointerdown',activarAudio);
+  for(const e of ['pointerdown','click','keydown','touchend']) document.addEventListener(e,activarAudio);   // el OK del control del televisor llega como tecla o clic
   setInterval(cuidarFondo,250);
   new QRCode($('qr'),{text:location.origin+location.pathname+'?s='+sala+'#cel',width:320,height:320,correctLevel:QRCode.CorrectLevel.M});
   setInterval(()=>{
@@ -1082,6 +1151,7 @@ if(ES_TELE){
   },100);
   new QRCode($('qr2'),{text:location.origin+location.pathname+'?s='+sala+'#control.'+llaveCtl,width:320,height:320,correctLevel:QRCode.CorrectLevel.M});
   setInterval(difundir,8000);
+  setInterval(ticFoto,80);
   for(const t of ['cancion','imagen']) $('f-'+t).addEventListener('change',ev=>{ cargar(t,ev.target.files).then(()=>ev.target.value=''); });
   cargarVoces();
   Promise.all(['cancion','imagen'].map(t=>almacen('readonly',o=>o.get(t)).then(l=>{ if(l) biblio[t]=t==='imagen'?[...propias,...l]:l; }).catch(()=>{})))
